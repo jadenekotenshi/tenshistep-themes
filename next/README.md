@@ -47,6 +47,10 @@ Drag a button from the taskbar to the front panel to keep that program there; a 
 it will go. A program that has a tile already is moved. To take a tile off, right-click it and choose
 Remove. To do without the taskbar, right-click it and choose Show Panel Configuration.
 
+Let go on the narrow arrow button above a tile instead, and the program goes into that tile's drawer;
+the button turns white to show it. A tile without a drawer gets one. To take a program out, open the
+drawer, right-click the program and then click Remove.
+
 ## Testing
 
 `docker build -t tenshistep-test test`, then `test/build.sh` and `test/run.sh OUTDIR [scene...]`

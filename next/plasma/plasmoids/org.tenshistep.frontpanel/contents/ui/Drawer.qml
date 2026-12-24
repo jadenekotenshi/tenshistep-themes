@@ -6,12 +6,14 @@ import org.kde.plasma.core as PlasmaCore
 PlasmaCore.Dialog {
     id: drawer
     property string title
-    property var entries: []           // [{text, icon, run}]
+    property var entries: []           // [{text, icon, run, remove}], remove only where the entry can be taken out
+    property int removing: -1         // the entry last right-clicked, which now offers to go
     location: PlasmaCore.Types.Floating
     type: PlasmaCore.Dialog.PopupMenu
     flags: Qt.WindowStaysOnTopHint
     backgroundHints: PlasmaCore.Types.NoBackground
     hideOnWindowDeactivate: true
+    onVisibleChanged: removing = -1
     mainItem: Rectangle {
         width: 190; height: body.height + 2
         color: "#000000"
@@ -27,16 +29,25 @@ PlasmaCore.Dialog {
             Repeater {
                 model: drawer.entries
                 Bevel {
+                    id: entry
+                    required property int index
                     required property var modelData
+                    readonly property bool leaving: drawer.removing === index
+                    readonly property string label: leaving ? i18n("Remove %1", modelData.text) : modelData.text
                     width: body.width; height: 36
                     down: hit.containsMouse
-                    Kirigami.Icon { x: 6; y: 2; width: 32; height: 32; source: parent.modelData.icon }
-                    Text { x: 46; width: parent.width - 52; height: parent.height; verticalAlignment: Text.AlignVCenter; text: parent.modelData.text; color: "#000000"; elide: Text.ElideRight }
+                    Kirigami.Icon { x: 6; y: 2; width: 32; height: 32; source: entry.leaving ? "list-remove" : entry.modelData.icon }
+                    Text { x: 46; width: parent.width - 52; height: parent.height; verticalAlignment: Text.AlignVCenter; text: entry.label; color: "#000000"; elide: Text.ElideRight }
                     MouseArea {
                         id: hit; anchors.fill: parent; hoverEnabled: true
-                        onClicked: { drawer.visible = false; parent.modelData.run() }
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: e => {
+                            if (e.button === Qt.RightButton) { drawer.removing = entry.modelData.remove && !entry.leaving ? entry.index : -1; return }
+                            const act = entry.leaving ? entry.modelData.remove : entry.modelData.run;
+                            drawer.visible = false; act();
+                        }
                         Accessible.role: Accessible.MenuItem
-                        Accessible.name: parent.modelData.text
+                        Accessible.name: entry.label
                     }
                 }
             }

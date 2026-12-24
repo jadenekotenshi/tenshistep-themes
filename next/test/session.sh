@@ -5,6 +5,7 @@
 #   wayland  the same session under KWin's Wayland compositor, nested
 #   login    the SDDM greeter in test mode
 #   loginkeys  the login window's on-screen keyboard
+#   drawers  drag taskbar buttons into front panel drawers, open one, take one out
 #   taskbar  drag taskbar buttons to the front panel, move one, take one off, and use the button menu
 #   scroll   both scrollers, left-to-right and right-to-left
 #   lists    a list being edited, and one whose colours change while it runs
@@ -186,13 +187,26 @@ dolphin ~ >/out/$scene-dolphin.log 2>&1 & wait_for 'wmctrl -l | grep -q Dolphin'
 /build/bin/gallery >/out/$scene-gallery.log 2>&1 & wait_for 'wmctrl -l | grep -q Gallery'
 wmctrl -r Dolphin -e 0,60,60,760,520; wmctrl -r Gallery -e 0,860,60,-1,-1; sleep .5
 wmctrl -a Gallery; sleep 2
-if [ $scene = taskbar ]; then
+if [ $scene = taskbar ] || [ $scene = drawers ]; then
     tiles() { grep -E '^(left|right)Tiles' ~/.config/plasma-org.kde.plasma.desktop-appletsrc | tr ',' '\n' | cut -d'|' -f1,2 | tr '\n' ' '; echo; }
     drag() { # FROMX FROMY TOX TOY [NAME]: NAME takes a picture before letting go
         xdotool mousemove $1 $2 mousedown 1; sleep .2; for i in 1 2 3 4 5 6; do xdotool mousemove_relative -- 4 3; sleep .06; done; sleep .5
         for i in 1 2 3 4 5 6 7 8; do xdotool mousemove $(($1 + ($3 - $1) * i / 8)) $(($2 + ($4 - $2) * i / 8)); sleep .06; done
         sleep .4; [ -z "$5" ] || shot $5; xdotool mouseup 1; sleep 1.5; }
     kate >/dev/null 2>&1 & wait_for 'wmctrl -l | grep -q Kate'; sleep 1.5; shot taskbar; echo "before:  $(tiles)"
+    if [ $scene = drawers ]; then
+        tiles() { grep -E '^(left|right)Tiles' ~/.config/plasma-org.kde.plasma.desktop-appletsrc | sed 's/applications://g; s/org\.kde\.//g; s/\.desktop//g' | tr '\n' ' '; echo; }
+        now() { xdotool getactivewindow getwindowname; }
+        drag 440 14 600 917 drawers-drag; echo "added:   $(tiles)"          # Kate into Files, which showed no drawer
+        drag 440 14 600 917; echo "again:   $(tiles)"                       # already there: nothing
+        drag 60 14 600 917; echo "itself:  $(tiles)"                        # Dolphin on its own tile: nothing
+        drag 60 14 666 917; echo "second:  $(tiles)"                        # Dolphin into Tools
+        wmctrl -a Gallery; sleep .5; xdotool mousemove 600 917 click 1; sleep 1; shot drawers-open
+        xdotool mousemove 600 888 click 1; sleep 1; echo "opened:  $(now)"
+        xdotool mousemove 600 917 click 1; sleep 1; xdotool mousemove 600 888 click 3; sleep .7; shot drawers-remove
+        xdotool click 3; sleep .7; shot drawers-kept; xdotool click 3; sleep .5; xdotool click 1; sleep 1.5; echo "removed: $(tiles)"; shot drawers-removed
+        xdotool mousemove 666 917 click 1; sleep 1; shot drawers-tools; grep -E 'frontpanel.*(Error|undefined|null)' /out/$scene-shell.log; exit
+    fi
     drag 440 14 575 950 taskbar-drag; shot taskbar-dropped; echo "added:   $(tiles)"        # Kate, left of Files
     drag 60 14 1000 950; shot taskbar-moved; echo "moved:   $(tiles)"                       # Dolphin has a tile: it moves to the right
     drag 260 14 1000 950; echo "gallery: $(tiles)"                                          # a program without a .desktop file

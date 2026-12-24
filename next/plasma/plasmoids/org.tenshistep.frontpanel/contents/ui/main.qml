@@ -46,6 +46,13 @@ PlasmoidItem {
         save(sides[0], sides[1]);
     }
     function takeOff(url) { aimed = null; save(leftSlots.filter(t => t.launcher !== url), rightSlots.filter(t => t.launcher !== url)) }
+    function changeDrawer(owner, change) {     // change: list of drawer programs -> new list
+        const each = t => t.launcher === owner ? { title: t.title, launcher: t.launcher, extra: change(t.extra) } : t;
+        drawer.visible = false;                // its tile is about to be made anew
+        save(leftSlots.map(each), rightSlots.map(each));
+    }
+    function putAway(owner, url) { if (url !== owner) changeDrawer(owner, l => l.includes(url) ? l : l.concat([url])) }
+    function takeOut(owner, url) { changeDrawer(owner, l => l.filter(u => u !== url)) }
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
             text: root.aimed ? i18n("Remove %1 from Front Panel", root.aimed.title) : ""
@@ -58,6 +65,7 @@ PlasmoidItem {
     property var apps: ({})        // launcher url -> installed application
     property var windows: []       // open windows
     property var drawerOwner: null
+    property string drawerTarget: ""   // launcher of the tile whose drawer a dragged button would go into
 
     TaskManager.TasksModel {
         id: launchers
@@ -144,9 +152,10 @@ PlasmoidItem {
         running: root.windowsOf(modelData.launcher).length > 0
         hasDrawer: extras.length > 0
         open: root.drawerOwner === t
+        landing: root.drawerTarget === modelData.launcher
         onActivated: root.openTile(modelData.launcher)
         onDropped: urls => root.openWith(modelData.launcher, urls)
-        onDrawerRequested: root.showDrawer(t, title, extras.map(u => ({ text: root.apps[u].name, icon: root.apps[u].icon, run: () => root.openTile(u) })))
+        onDrawerRequested: root.showDrawer(t, title, extras.map(u => ({ text: root.apps[u].name, icon: root.apps[u].icon, run: () => root.openTile(u), remove: () => root.takeOut(modelData.launcher, u) })))
         content: Kirigami.Icon { x: 8; y: 7; width: 48; height: 48; roundToIconSize: false; source: t.app ? t.app.icon : "" }
     }
     component Mini: Bevel {
@@ -285,7 +294,12 @@ PlasmoidItem {
             property bool onLeft: true
             property int index: 0
             property real mark: 0
-            function aim(x) {
+            function aim(x, y) {
+                root.drawerTarget = "";
+                if (y < strip.y + 14) for (const side of [leftTiles, rightTiles]) for (let i = 0; i < side.count; i++) {
+                    const o = side.itemAt(i);
+                    if (o && o.visible && x >= o.x && x < o.x + o.width) { root.drawerTarget = o.modelData.launcher; return }
+                }
                 onLeft = x < middle.x + middle.width / 2;
                 const side = onLeft ? leftTiles : rightTiles;
                 index = side.count; mark = onLeft ? middle.x : windowsTile.x;
@@ -294,13 +308,18 @@ PlasmoidItem {
                     if (o && o.visible && x < o.x + o.width / 2) { index = i; mark = o.x; break }
                 }
             }
-            onEntered: d => aim(d.x)
-            onPositionChanged: d => aim(d.x)
+            onEntered: d => aim(d.x, d.y)
+            onPositionChanged: d => aim(d.x, d.y)
+            onExited: root.drawerTarget = ""
             onDropped: d => {
                 const url = root.launcherOf(d.getDataAsString(keys[0]));
-                if (url.length > 0) { root.place(url, onLeft, index); d.accept(Qt.CopyAction) }
+                const owner = root.drawerTarget;
+                root.drawerTarget = "";
+                if (url.length === 0) return;
+                if (owner.length > 0) root.putAway(owner, url); else root.place(url, onLeft, index);
+                d.accept(Qt.CopyAction);
             }
-            Rectangle { visible: landing.containsDrag; x: landing.mark - 3; width: 5; height: parent.height; color: "#ffffff"; border.color: "#000000" }
+            Rectangle { visible: landing.containsDrag && root.drawerTarget === ""; x: landing.mark - 3; width: 5; height: parent.height; color: "#ffffff"; border.color: "#000000" }
         }
     }
 }
