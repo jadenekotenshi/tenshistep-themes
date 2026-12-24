@@ -13,8 +13,20 @@ measured; they are drawn from general knowledge of the design.
 
 ## Install
 
-    sudo apt install build-essential cmake extra-cmake-modules qt6-base-dev qt6-declarative-dev \
-        libkdecorations3-dev libkf6coreaddons-dev libkf6config-dev libkf6colorscheme-dev fonts-urw-base35 fonts-liberation
+Install every package first. The first command is what the build needs, the second what the theme
+runs on; a normal KDE install already has most of the second. The names are the same on Debian 13
+and Forky.
+
+    sudo apt install git build-essential cmake extra-cmake-modules qt6-base-dev qt6-declarative-dev \
+        libkdecorations3-dev libkf6coreaddons-dev libkf6config-dev libkf6colorscheme-dev
+    sudo apt install kde-plasma-desktop kde-config-gtk-style sddm plymouth plymouth-label \
+        fonts-urw-base35 fonts-liberation
+
+If CMake says it "could not find a package configuration file provided by "ECM"" (or another name),
+part of the first command is missing; ECM is `extra-cmake-modules`. Install it and run `./install.sh` again.
+
+Then, as your normal user and from this folder (`next/`):
+
     ./install.sh            # build the plugins, install the theme
     ./install.sh --apply    # switch to it; saves your panel layout first, then replaces it
     ./install.sh --login    # also SDDM and Plymouth, system-wide (rebuilds the initramfs)
