@@ -32,6 +32,15 @@ Then, as your normal user and from this folder (`next/`):
     ./install.sh --login    # also SDDM and Plymouth, system-wide (rebuilds the initramfs)
     ./install.sh --remove   # remove the per-user files
 
+The boot panel only shows if the kernel is started with `splash`, which Debian leaves out. In a VM it may
+also need `plymouth.ignore-serial-consoles`. `--login` checks for both and prints how to add what is missing;
+it does not change the boot loader itself. With GRUB:
+
+    sudo sed -i.bak '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/"$/ splash plymouth.ignore-serial-consoles"/' /etc/default/grub
+    sudo update-grub
+
+With rEFInd, add them to the options in `/boot/refind_linux.conf`. Then restart.
+
 rEFInd: copy `refind/TenshiSTEP` to `EFI/refind/themes/` on the EFI partition and add
 `include themes/TenshiSTEP/theme.conf` to `refind.conf`.
 

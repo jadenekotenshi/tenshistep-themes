@@ -31,6 +31,35 @@ adwaita() {   # on | off
     if [ "$1" = on ]; then printf '%s\n%s\n' "$adwaita_line" "$rest" > "$f"
     elif [ -n "$rest" ]; then printf '%s\n' "$rest" > "$f"; else rm -f "$f"; fi
 }
+# Plymouth stays hidden unless the kernel is started with "splash", which Debian leaves out, and
+# also when there is a serial console, as in many VMs. Say how to add what is missing; change nothing.
+boot_options() {
+    now=" $(cat /proc/cmdline) "; want=""
+    case "$now" in *" splash "*) ;; *) want=" splash" ;; esac
+    if grep -qE '(^| )(ttyS|ttyAMA|hvc)' /sys/class/tty/console/active 2>/dev/null; then
+        case "$now" in *" plymouth.ignore-serial-consoles "*) ;; *) want="$want plymouth.ignore-serial-consoles" ;; esac
+    fi
+    [ -n "$want" ] || return 0
+    echo
+    echo "The boot panel will not show yet: this system was started without$want."
+    if [ -f /boot/refind_linux.conf ]; then
+        echo "If you start with rEFInd, add that to the options in /boot/refind_linux.conf and restart."
+    fi
+    if [ -f /etc/default/grub ]; then
+        line="$(grep '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub | tail -1 | tr "\"'" '  ') "
+        missing=""
+        for o in $want; do case "$line" in *" $o "*) ;; *) missing="$missing $o" ;; esac; done
+        if [ -z "$missing" ]; then
+            echo "GRUB's settings have it already. If you start with GRUB, run this and restart:"
+        else
+            echo "If you start with GRUB, run these and restart (the old settings stay in /etc/default/grub.bak):"
+            echo "  sudo sed -i.bak '/^GRUB_CMDLINE_LINUX_DEFAULT=/s/\"\$/$missing\"/' /etc/default/grub"
+        fi
+        echo "  sudo update-grub"
+    elif [ ! -f /boot/refind_linux.conf ]; then
+        echo "Add that to the kernel options in your boot loader's settings and restart."
+    fi
+}
 put() { mkdir -p "$2"; rm -rf "${2:?}/$(basename "$1")"; cp -R "$1" "$2/"; }
 
 if [ "${1:-}" = "--remove" ]; then
@@ -111,6 +140,7 @@ if [ "${1:-}" = "--login" ]; then
     sudo cp -R plymouth/tenshistep/. /usr/share/plymouth/themes/tenshistep/
     sudo plymouth-set-default-theme -R tenshistep
 fi
+[ "${1:-}" != "--login" ] || boot_options
 echo
 echo "Installed. To switch to it (your current panels are backed up, then replaced):"
 echo "  ./install.sh --apply"
