@@ -2,6 +2,7 @@
 Name=TenshiSTEP
 Comment=OPENSTEP style icons
 Inherits=breeze,hicolor
+FollowsColorScheme=true
 Example=folder
 Directories=apps/scalable,places/scalable
 

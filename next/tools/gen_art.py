@@ -146,7 +146,7 @@ def main():
         dd = apps if n == 'tenshistep' else places
         open(os.path.join(dd, n + '.svg'), 'w').write(svg(100, 104, cube(0, 0, 100), DEFS))
     open(os.path.join(base, 'index.theme'), 'w').write(
-        '[Icon Theme]\nName=TenshiSTEP\nComment=OPENSTEP style icons\nInherits=breeze,hicolor\nExample=folder\n'
+        '[Icon Theme]\nName=TenshiSTEP\nComment=OPENSTEP style icons\nInherits=breeze,hicolor\nFollowsColorScheme=true\nExample=folder\n'
         'Directories=apps/scalable,places/scalable\n\n'
         '[apps/scalable]\nSize=48\nMinSize=16\nMaxSize=512\nType=Scalable\nContext=Applications\n\n'
         '[places/scalable]\nSize=48\nMinSize=16\nMaxSize=512\nType=Scalable\nContext=Places\n')
