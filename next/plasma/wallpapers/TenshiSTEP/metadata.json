@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "Jade Nekotenshi" } ],
+        "Id": "TenshiSTEP",
+        "License": "MIT",
+        "Name": "TenshiSTEP"
+    }
+}
