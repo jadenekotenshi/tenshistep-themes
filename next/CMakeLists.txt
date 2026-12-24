@@ -9,6 +9,9 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core DBus Gui Widgets)
 include(KDEInstallDirs6)
 include(KDECMakeSettings)
+# Plugins find their libraries through the program that loads them. With library paths built in, CMake
+# may want to link them again at install time, which "cmake --install" cannot do.
+set(CMAKE_SKIP_RPATH ON)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 find_package(KF6CoreAddons REQUIRED)
