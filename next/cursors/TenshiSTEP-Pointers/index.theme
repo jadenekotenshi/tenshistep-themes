@@ -1,0 +1,4 @@
+[Icon Theme]
+Name=TenshiSTEP Pointers
+Comment=The OPENSTEP 4.2 arrow, and pointers to match
+Inherits=breeze_cursors

@@ -1,0 +1,20 @@
+[Icon Theme]
+Name=TenshiSTEP
+Comment=OPENSTEP style icons
+Inherits=breeze,hicolor
+Example=folder
+Directories=apps/scalable,places/scalable
+
+[apps/scalable]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[places/scalable]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Places

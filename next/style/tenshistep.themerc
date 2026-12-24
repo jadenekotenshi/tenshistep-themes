@@ -1,0 +1,6 @@
+[Misc]
+Name=TenshiSTEP
+Comment=OPENSTEP 4.2 style widgets
+
+[KDE]
+WidgetStyle=TenshiSTEP

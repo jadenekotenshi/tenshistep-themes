@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=TenshiSTEP
+Description=OPENSTEP style boot panel
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tenshistep
+ScriptFile=/usr/share/plymouth/themes/tenshistep/tenshistep.script

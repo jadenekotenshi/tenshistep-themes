@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "Windows and Tasks",
+        "Description": "CDE style front panel with NeXT tiles, drawers and workspace switch",
+        "Icon": "tenshistep",
+        "Id": "org.tenshistep.frontpanel",
+        "License": "MIT",
+        "Name": "TenshiSTEP Front Panel",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

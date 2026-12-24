@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Id": "org.tenshistep.lockscreen",
+        "Name": "TenshiSTEP lock screen",
+        "Description": "Lock screen only; every other part of the shell falls back to org.kde.plasma.desktop",
+        "License": "MIT",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

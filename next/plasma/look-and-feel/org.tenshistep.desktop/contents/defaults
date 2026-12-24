@@ -1,0 +1,35 @@
+[kdeglobals][KDE]
+widgetStyle=TenshiSTEP
+
+[kdeglobals][General]
+ColorScheme=TenshiSTEP
+font=Nimbus Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Nimbus Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Nimbus Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Nimbus Sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=Liberation Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Nimbus Sans,9,-1,5,700,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][Icons]
+Theme=TenshiSTEP
+
+[kcminputrc][Mouse]
+cursorTheme=TenshiSTEP-Pointers
+
+[plasmarc][Theme]
+name=TenshiSTEP
+
+[Wallpaper]
+Image=TenshiSTEP
+
+[kwinrc][org.kde.kdecoration2]
+library=org.tenshistep.decoration
+theme=
+ButtonsOnLeft=I
+ButtonsOnRight=X
+
+[ksplashrc][KSplash]
+Theme=org.tenshistep.desktop
+Engine=KSplashQML
