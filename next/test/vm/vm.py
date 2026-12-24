@@ -9,6 +9,7 @@
 """
 import json, os, socket, subprocess, sys, time
 d, cmd, *a = sys.argv[1:]; d = os.path.abspath(d); sock = f'{d}/qmp'; PORT = '22422'
+ARM = not os.path.exists(f'{d}/arch') or open(f'{d}/arch').read().strip() == 'arm64'   # what build.sh made
 FW = os.environ.get('FIRMWARE', '/opt/homebrew/share/qemu')
 def qmp(*cmds):
     s = socket.socket(socket.AF_UNIX); s.connect(os.path.relpath(sock)); f = s.makefile('rw'); f.readline()
@@ -25,11 +26,14 @@ def button(down): return {'execute': 'input-send-event', 'arguments': {'events':
 NAMES = {' ': 'spc', '-': 'minus', '.': 'dot', '/': 'slash', '\n': 'ret'}
 if cmd == 'start':
     if not os.path.exists(f'{d}/run.qcow2'): subprocess.check_call(['qemu-img', 'create', '-q', '-f', 'qcow2', '-b', 'debian.qcow2', '-F', 'qcow2', 'run.qcow2'], cwd=d)
-    if not os.path.exists(f'{d}/vars.fd'): open(f'{d}/vars.fd', 'wb').write(open(f'{FW}/edk2-arm-vars.fd', 'rb').read())
-    p = subprocess.Popen(['qemu-system-aarch64', '-M', 'virt', '-accel', 'hvf', '-cpu', 'host', '-smp', '4', '-m', '4096',
-        '-drive', f'if=pflash,format=raw,readonly=on,file={FW}/edk2-aarch64-code.fd', '-drive', f'if=pflash,format=raw,file={d}/vars.fd',
+    if not os.path.exists(f'{d}/vars.fd'): open(f'{d}/vars.fd', 'wb').write(open(f'{FW}/edk2-{"arm" if ARM else "i386"}-vars.fd', 'rb').read())
+    machine = ['qemu-system-aarch64', '-M', 'virt', '-accel', 'hvf', '-cpu', 'host'] if ARM else ['qemu-system-x86_64', '-M', 'q35', '-accel', 'tcg,thread=multi', '-cpu', 'max', '-vga', 'none']   # emulated, so slow
+    p = subprocess.Popen(machine + ['-smp', '4' if ARM else '8', '-m', '4096',
+        '-drive', f'if=pflash,format=raw,readonly=on,file={FW}/edk2-{"aarch64" if ARM else "x86_64"}-code.fd', '-drive', f'if=pflash,format=raw,file={d}/vars.fd',
         '-drive', f'file={d}/run.qcow2,if=virtio,format=qcow2', '-device', 'virtio-gpu-pci,xres=1600,yres=1000',
-        '-device', 'qemu-xhci', '-device', 'usb-kbd', '-device', 'usb-tablet', '-nic', f'user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:{PORT}-:22',
+        '-device', 'qemu-xhci', '-device', 'usb-kbd', '-device', 'usb-tablet', '-netdev', f'user,id=n,hostfwd=tcp:127.0.0.1:{PORT}-:22',
+        '-device', 'virtio-net-pci,netdev=n' if ARM else 'e1000e,netdev=n,romfile=',   # one the firmware cannot use, or it tries to boot from the network
+       
         '-display', 'none', '-serial', f'file:{d}/serial.log', '-qmp', 'unix:qmp,server=on,wait=off'], cwd=d, stdout=open(f'{d}/qemu.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
     open(f'{d}/pid', 'w').write(str(p.pid))
 elif cmd == 'shot': qmp({'execute': 'screendump', 'arguments': {'filename': f'{d}/{a[0]}.png', 'format': 'png'}})

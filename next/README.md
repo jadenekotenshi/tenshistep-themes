@@ -49,9 +49,11 @@ Front panel tiles are the `leftTiles` and `rightTiles` settings of the widget, e
 render real sessions to PNG. `test/refind.sh` boots rEFInd in a UEFI VM and `test/plymouth.sh`
 runs plymouthd.
 
-`test/vm/build.sh DIR` makes a stock Debian 13 Plasma disk and `test/vm/vm.py DIR start` boots a
-throwaway copy of it (arm64, QEMU on a Mac); `vm.py` also takes pictures, types, clicks and runs
+`sh test/vm/build.sh DIR [arm64|amd64]` makes a stock Debian 13 Plasma disk and
+`python3 test/vm/vm.py DIR start` boots a throwaway copy of it (QEMU on an Apple silicon Mac; amd64
+is emulated, so allow about a minute to boot); `vm.py` also takes pictures, types, clicks and runs
 commands in it. Install the theme there by the steps above to try a real boot, login and lock.
+Both architectures passed that on 2026-12-24. Physical hardware has not been tried.
 
 ## Known differences from the original
 
