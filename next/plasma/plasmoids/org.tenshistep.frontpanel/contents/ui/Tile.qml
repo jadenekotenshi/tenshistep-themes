@@ -10,6 +10,7 @@ Item {
     property bool running: true
     property bool hasDrawer: false
     property bool open: false
+    property bool landing: false      // a taskbar button is held over the drawer button
     property alias content: slot.data
     property string tip: title
     signal activated()
@@ -19,8 +20,8 @@ Item {
 
     Bevel {
         width: 64; height: 13
-        down: drawerArea.pressed || tile.open
-        Arrow { anchors.centerIn: parent; up: !tile.open; ink: tile.hasDrawer ? "#000000" : "#999999" }
+        down: drawerArea.pressed || tile.open || tile.landing
+        Arrow { anchors.centerIn: parent; up: !tile.open; ink: tile.hasDrawer || tile.landing ? "#000000" : "#999999" }
         MouseArea {
             id: drawerArea
             anchors.fill: parent
