@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import SddmComponents 2.0 as Sddm
 
 Rectangle {
@@ -12,6 +13,27 @@ Rectangle {
     property var sessionNames: []
     property bool keyboard: false       // the on-screen keyboard is wanted
     property Item typing: pass          // the field it types into: whichever was used last
+
+    // SDDM opens one window per screen and says once, in `primaryScreen`, which has the panel.
+    // Work it out here instead, so the panel moves when the main monitor is unplugged. Qt lists
+    // the main screen first.
+    readonly property var first: Qt.application.screens[0]
+    readonly property bool main: Qt.application.screens.length < 2 || Screen.name === first.name
+    // On mirrored screens the windows lie on top of each other: hide the ones without the panel.
+    readonly property bool covering: !main && Screen.virtualX < first.virtualX + first.width && first.virtualX < Screen.virtualX + Screen.width
+        && Screen.virtualY < first.virtualY + first.height && first.virtualY < Screen.virtualY + Screen.height
+    readonly property bool shown: Window.visibility !== Window.Hidden
+    onCoveringChanged: Qt.callLater(uncover)
+    onShownChanged: Qt.callLater(uncover)
+    function uncover() { if (Window.window && Window.window.visible === covering) Window.window.visible = !covering }
+
+    // SDDM runs without a window manager, so when a covering window closes nobody passes the
+    // keyboard on, and typing would go nowhere until a click. Take it back.
+    Timer {
+        interval: 300; repeat: true
+        running: root.main && Qt.application.screens.length > 1 && root.shown && !root.Window.active
+        onTriggered: if (root.Window.window) root.Window.window.requestActivate()
+    }
 
     Instantiator {
         model: sessionModel
@@ -35,7 +57,7 @@ Rectangle {
             board.visible ? board.upperEdge - 16 * root.k - (root.k + 1) * height / 2 : parent.height))
         property real nudge: 0
         scale: root.k
-        visible: primaryScreen
+        visible: root.main
         Image { anchors.fill: parent; source: "panel.png" }
 
         SequentialAnimation {   // the login window shakes its head, as it always did
@@ -95,7 +117,7 @@ Rectangle {
         y: parent.height - height - 16 * root.k
         scale: Math.min(root.k, parent.width / (width + 16)); transformOrigin: Item.Bottom
         fontFamily: root.face
-        visible: root.keyboard && primaryScreen
+        visible: root.keyboard && root.main
         onTouched: if (!root.typing.activeFocus) root.typing.forceActiveFocus()
         onTyped: c => root.typing.insert(c)
         onErase: root.typing.erase()

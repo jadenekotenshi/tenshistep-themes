@@ -32,15 +32,17 @@ Rectangle {
     readonly property bool restarting: sdtype === ShutdownType.ShutdownTypeReboot
     readonly property bool halting: sdtype === ShutdownType.ShutdownTypeHalt
     readonly property bool leaving: !all && !restarting && !halting
-    property int remaining: 30
+    property bool done: false
 
     function act() {
+        if (done) return;
+        done = true;
         if (restarting) softwareUpdatePending ? rebootUpdateRequested() : rebootRequested();
         else if (halting) softwareUpdatePending ? haltUpdateRequested() : haltRequested();
         else logoutRequested();
     }
     function countdown() {
-        const n = remaining;
+        const n = Countdown.remaining;
         if (restarting) return softwareUpdatePending
             ? i18ndp(plasma, "Installing software updates and restarting in 1 second", "Installing software updates and restarting in %1 seconds", n)
             : i18ndp(plasma, "Restarting in 1 second", "Restarting in %1 seconds", n);
@@ -53,12 +55,8 @@ Rectangle {
     KCoreAddons.KUser { id: user }
     SessionsModel { id: sessions; includeUnusedSessions: false }
     Shortcut { sequence: "Escape"; onActivated: root.cancelRequested() }
-    Timer {
-        id: clock
-        interval: 1000; repeat: true
-        running: !root.all && !Countdown.stopped
-        onTriggered: if (--root.remaining <= 0) { stop(); root.act() }
-    }
+    // Only the main screen's panel acts when the time is up, so that it happens once.
+    Connections { target: Countdown; enabled: root.Screen.name === Qt.application.screens[0].name; function onFinished() { root.act() } }
     MouseArea { anchors.fill: parent; onClicked: root.cancelRequested() }
 
     Item {
@@ -94,7 +92,7 @@ Rectangle {
             Column {
                 id: body
                 x: 80; y: 84; width: parent.width - 96; spacing: 8
-                Line { text: root.all ? "You are logged in as " + user.loginName + ". What do you want to do?" : root.countdown(); opacity: root.all || clock.running ? 1 : 0 }
+                Line { text: root.all ? "You are logged in as " + user.loginName + ". What do you want to do?" : root.countdown(); opacity: root.all || Countdown.running ? 1 : 0 }
                 Line {
                     visible: sessions.count > 1 && !root.leaving
                     text: i18ndp(root.plasma, "One other user is currently logged in. If the computer is shut down or restarted, that user may lose work.",
@@ -129,6 +127,7 @@ Rectangle {
         }
     }
     Component.onCompleted: {
+        Countdown.started = !all;
         // Return does what the countdown would do; with every choice on offer, Plasma's default is Shut Down.
         const wanted = leaving ? logout : restarting ? (softwareUpdatePending ? restartUpdate : restart)
                      : halting ? (softwareUpdatePending ? haltUpdate : halt) : halt;

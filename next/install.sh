@@ -40,8 +40,8 @@ if [ "${1:-}" = "--remove" ]; then
     systemctl --user daemon-reload 2>/dev/null || true
     [ ! -L "$HOME/.icons/TenshiSTEP-Pointers" ] || rm -f "$HOME/.icons/TenshiSTEP-Pointers"
     rm -rf "$data/themes/TenshiSTEP" "$data/icons/TenshiSTEP-Pointers" "$data/plasma/shells/org.tenshistep.lockscreen"
-    rm -rf "$data/icons/TenshiSTEP" "$data/plasma/desktoptheme/TenshiSTEP" \
-        "$data/plasma/plasmoids/org.tenshistep.frontpanel" "$data/plasma/look-and-feel/org.tenshistep.desktop" \
+    rm -rf "$data/icons/TenshiSTEP" "$data/plasma/desktoptheme/TenshiSTEP" "$data/wallpapers/TenshiSTEP" \
+        "$data/plasma/plasmoids/org.tenshistep.frontpanel" "$data/plasma/plasmoids/org.tenshistep.taskbar" "$data/plasma/look-and-feel/org.tenshistep.desktop" \
         "$data/color-schemes/TenshiSTEP.colors" "$data/konsole/TenshiSTEP.colorscheme" "$data/konsole/TenshiSTEP.profile"
     echo "Removed the per-user files. Choose another Global Theme in System Settings."
     exit 0
@@ -94,7 +94,10 @@ put gtk/TenshiSTEP "$data/themes"
 put lockscreen/org.tenshistep.lockscreen "$data/plasma/shells"
 put plasma/desktoptheme/TenshiSTEP "$data/plasma/desktoptheme"
 put plasma/plasmoids/org.tenshistep.frontpanel "$data/plasma/plasmoids"
+put plasma/plasmoids/org.tenshistep.taskbar "$data/plasma/plasmoids"
 put plasma/look-and-feel/org.tenshistep.desktop "$data/plasma/look-and-feel"
+# For screens plugged in later: the layout only colours those present when it is applied.
+put plasma/wallpapers/TenshiSTEP "$data/wallpapers"
 put color-schemes/TenshiSTEP.colors "$data/color-schemes"
 put konsole/TenshiSTEP.colorscheme "$data/konsole"
 put konsole/TenshiSTEP.profile "$data/konsole"

@@ -5,8 +5,9 @@ W = Window.GetWidth(); H = Window.GetHeight();
 k = 1; file = "panel.png";
 if (H >= 2000) { k = 2; file = "panel2.png"; }
 panel.image = Image(file);
-px = Window.GetX() + Math.Int((W - 462 * k) / 2);
-py = Window.GetY() + Math.Int((H - 260 * k) / 2);
+# The size is that of the largest screen, and Plymouth centres every screen on it.
+px = Math.Int((W - 462 * k) / 2);
+py = Math.Int((H - 260 * k) / 2);
 panel.sprite = Sprite(panel.image);
 panel.sprite.SetPosition(px, py, 1);
 
