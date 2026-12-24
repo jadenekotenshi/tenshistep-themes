@@ -1,0 +1,7 @@
+add_library(tenshistep MODULE tenshistyle.cpp tenshistyle.h)
+target_include_directories(tenshistep PRIVATE ..)
+target_link_libraries(tenshistep PRIVATE Qt6::Widgets Qt6::DBus KF6::ColorScheme)
+install(TARGETS tenshistep DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles)
+install(FILES tenshistep.themerc DESTINATION ${KDE_INSTALL_DATADIR}/kstyle/themes)
+install(FILES data/GreyLists.colors DESTINATION ${KDE_INSTALL_DATADIR}/tenshistep)
+set_target_properties(tenshistep PROPERTIES PREFIX "")

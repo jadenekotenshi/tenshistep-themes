@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Description": "OPENSTEP 4.2 look with a CDE style front panel",
+        "Icon": "tenshistep",
+        "Id": "org.tenshistep.desktop",
+        "License": "MIT",
+        "Name": "TenshiSTEP",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

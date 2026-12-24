@@ -1,0 +1,113 @@
+#!/bin/sh
+# Install TenshiSTEP. Run as your normal user.
+#   ./install.sh            build the plugins, install the desktop theme for this user
+#   ./install.sh --login    also install the SDDM and Plymouth themes (system-wide)
+#   ./install.sh --apply    switch this session to TenshiSTEP (replaces your panels, after a backup)
+#   ./install.sh --remove   take the per-user files away again
+# Plugins and login/boot themes need root; sudo is used for those steps only.
+set -eu
+cd "$(dirname "$0")"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+# The programs that start the lock screen, on Wayland and on X11.
+lockers="plasma-kwin_wayland plasma-ksmserver"
+gtk_theme() {   # tell GTK 3, GTK 4 and GTK's Wayland settings which theme to use
+    for v in 3.0 4.0; do kwriteconfig6 --file "gtk-$v/settings.ini" --group Settings --key gtk-theme-name "$1"
+        # Scrollers that stay in view and have a place of their own, as in 4.2.
+        if [ "$1" = TenshiSTEP ]; then kwriteconfig6 --file "gtk-$v/settings.ini" --group Settings --key gtk-overlay-scrolling false
+        else kwriteconfig6 --file "gtk-$v/settings.ini" --group Settings --key gtk-overlay-scrolling --delete; fi
+    done
+    dbus-send --session --type=method_call --dest=org.kde.GtkConfig /GtkConfig org.kde.GtkConfig.setGtkTheme "string:$1" 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface gtk-theme "$1" 2>/dev/null || true
+}
+# libadwaita programs ignore GTK themes and read only the user's own style sheet, so
+# add one line there. Everything else in that file stays.
+adwaita_line='@import url("file://'"$data"'/themes/TenshiSTEP/gtk-4.0/adwaita.css"); /* TenshiSTEP */'
+adwaita() {   # on | off
+    f="$cfg/gtk-4.0/gtk.css"
+    if [ -L "$f" ]; then echo "Left $f alone because it is a link; libadwaita programs keep their own look."; return; fi
+    [ -f "$f" ] || { [ "$1" = off ] && return; mkdir -p "$cfg/gtk-4.0"; : > "$f"; }
+    rest="$(grep -v 'themes/TenshiSTEP/gtk-4.0/adwaita.css' "$f" || true)"
+    if [ "$1" = on ]; then printf '%s\n%s\n' "$adwaita_line" "$rest" > "$f"
+    elif [ -n "$rest" ]; then printf '%s\n' "$rest" > "$f"; else rm -f "$f"; fi
+}
+put() { mkdir -p "$2"; rm -rf "${2:?}/$(basename "$1")"; cp -R "$1" "$2/"; }
+
+if [ "${1:-}" = "--remove" ]; then
+    if [ "$(kreadconfig6 --file gtk-3.0/settings.ini --group Settings --key gtk-theme-name)" = TenshiSTEP ]; then gtk_theme Breeze; fi
+    adwaita off
+    for u in $lockers; do rm -f "$cfg/systemd/user/$u.service.d/tenshistep-lock.conf"; rmdir "$cfg/systemd/user/$u.service.d" 2>/dev/null || true; done
+    systemctl --user daemon-reload 2>/dev/null || true
+    [ ! -L "$HOME/.icons/TenshiSTEP-Pointers" ] || rm -f "$HOME/.icons/TenshiSTEP-Pointers"
+    rm -rf "$data/themes/TenshiSTEP" "$data/icons/TenshiSTEP-Pointers" "$data/plasma/shells/org.tenshistep.lockscreen"
+    rm -rf "$data/icons/TenshiSTEP" "$data/plasma/desktoptheme/TenshiSTEP" \
+        "$data/plasma/plasmoids/org.tenshistep.frontpanel" "$data/plasma/look-and-feel/org.tenshistep.desktop" \
+        "$data/color-schemes/TenshiSTEP.colors" "$data/konsole/TenshiSTEP.colorscheme" "$data/konsole/TenshiSTEP.profile"
+    echo "Removed the per-user files. Choose another Global Theme in System Settings."
+    exit 0
+fi
+
+if [ "${1:-}" = "--apply" ]; then
+    # Plasma treats fonts and title bar buttons as optional parts of a global
+    # theme and skips them, so set them here.
+    layout="$cfg/plasma-org.kde.plasma.desktop-appletsrc"
+    if [ -f "$layout" ]; then
+        cp "$layout" "$layout.before-tenshistep.$(date +%Y%m%d%H%M%S)"
+        echo "Your panel layout was saved next to $layout"
+    fi
+    sans="Nimbus Sans"
+    set_font() { kwriteconfig6 --file kdeglobals --group "$1" --key "$2" "$3"; }
+    for k in font menuFont toolBarFont; do set_font General $k "$sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; done
+    set_font General smallestReadableFont "$sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    set_font General fixed "Liberation Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    set_font WM activeFont "$sans,9,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"
+    deco() { kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key "$1" "$2"; }
+    deco ButtonsOnLeft I
+    deco ButtonsOnRight X
+    gtk_theme TenshiSTEP
+    adwaita on
+    # Plasma picks the lock screen by shell package, and the desktop reads the same setting.
+    # So set it only for the programs that lock the screen; the desktop's shell stays as it is.
+    for u in $lockers; do
+        mkdir -p "$cfg/systemd/user/$u.service.d"
+        printf '[Service]\nEnvironment=PLASMA_DEFAULT_SHELL=org.tenshistep.lockscreen\n' > "$cfg/systemd/user/$u.service.d/tenshistep-lock.conf"
+    done
+    systemctl --user daemon-reload 2>/dev/null || true
+    plasma-apply-lookandfeel -a org.tenshistep.desktop --resetLayout
+    dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig 2>/dev/null || true
+    echo "Applied. Log out and in once so every running program picks up the fonts, widgets, pointers and lock screen."
+    exit 0
+fi
+
+if [ -z "${TENSHISTEP_SKIP_BUILD:-}" ]; then
+    build="${XDG_CACHE_HOME:-$HOME/.cache}/tenshistep-build"
+    cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build "$build"
+    sudo cmake --install "$build"
+fi
+
+put icons/TenshiSTEP "$data/icons"
+put cursors/TenshiSTEP-Pointers "$data/icons"
+# X11 programs look for pointers here and not in ~/.local/share.
+mkdir -p "$HOME/.icons"; ln -sfn "$data/icons/TenshiSTEP-Pointers" "$HOME/.icons/TenshiSTEP-Pointers"
+put gtk/TenshiSTEP "$data/themes"
+put lockscreen/org.tenshistep.lockscreen "$data/plasma/shells"
+put plasma/desktoptheme/TenshiSTEP "$data/plasma/desktoptheme"
+put plasma/plasmoids/org.tenshistep.frontpanel "$data/plasma/plasmoids"
+put plasma/look-and-feel/org.tenshistep.desktop "$data/plasma/look-and-feel"
+put color-schemes/TenshiSTEP.colors "$data/color-schemes"
+put konsole/TenshiSTEP.colorscheme "$data/konsole"
+put konsole/TenshiSTEP.profile "$data/konsole"
+
+if [ "${1:-}" = "--login" ]; then
+    sudo mkdir -p /usr/share/sddm/themes/TenshiSTEP /usr/share/plymouth/themes/tenshistep /etc/sddm.conf.d
+    sudo cp -R sddm/TenshiSTEP/. /usr/share/sddm/themes/TenshiSTEP/
+    sudo rm -rf /usr/share/icons/TenshiSTEP-Pointers
+    sudo cp -R cursors/TenshiSTEP-Pointers /usr/share/icons/
+    printf '[Theme]\nCurrent=TenshiSTEP\nCursorTheme=TenshiSTEP-Pointers\n' | sudo tee /etc/sddm.conf.d/tenshistep.conf >/dev/null
+    sudo cp -R plymouth/tenshistep/. /usr/share/plymouth/themes/tenshistep/
+    sudo plymouth-set-default-theme -R tenshistep
+fi
+echo
+echo "Installed. To switch to it (your current panels are backed up, then replaced):"
+echo "  ./install.sh --apply"

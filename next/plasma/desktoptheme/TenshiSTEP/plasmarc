@@ -1,0 +1,11 @@
+[Wallpaper]
+defaultWallpaperTheme=TenshiSTEP
+defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
+
+[ContrastEffect]
+enabled=false
+
+[BlurBehindEffect]
+enabled=false

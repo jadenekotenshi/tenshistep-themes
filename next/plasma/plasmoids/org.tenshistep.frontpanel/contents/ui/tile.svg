@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">
+<!-- The Dock tile's diagonal shade, measured from OPENSTEP 4.2 -->
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="60" y2="60"><stop offset="0" stop-color="#aaaab7"/><stop offset="1" stop-color="#555565"/></linearGradient>
+<rect width="60" height="60" fill="url(#g)"/></svg>

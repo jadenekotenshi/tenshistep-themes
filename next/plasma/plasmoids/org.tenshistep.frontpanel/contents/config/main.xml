@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- Each tile is "drawer title|launcher|drawer launcher;drawer launcher;..." -->
+    <entry name="leftTiles" type="StringList">
+      <default>Files|applications:org.kde.dolphin.desktop|applications:org.kde.ark.desktop;applications:org.kde.filelight.desktop;applications:org.kde.gwenview.desktop;applications:org.kde.okular.desktop,Tools|applications:org.kde.konsole.desktop|applications:org.kde.kate.desktop;applications:org.kde.kwrite.desktop;applications:org.kde.kcalc.desktop;applications:org.kde.spectacle.desktop,Mail|applications:org.kde.kmail2.desktop|applications:thunderbird.desktop;applications:org.kde.korganizer.desktop;applications:org.kde.kaddressbook.desktop</default>
+    </entry>
+    <entry name="rightTiles" type="StringList">
+      <default>Internet|preferred://browser|applications:firefox-esr.desktop;applications:org.kde.falkon.desktop;applications:org.kde.konversation.desktop,System|applications:systemsettings.desktop|applications:org.kde.plasma-systemmonitor.desktop;applications:org.kde.discover.desktop;applications:org.kde.kinfocenter.desktop</default>
+    </entry>
+  </group>
+</kcfg>
