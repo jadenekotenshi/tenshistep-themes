@@ -11,6 +11,14 @@ menu.writeConfig("icon", "tenshistep");
 panel.addWidget("org.tenshistep.frontpanel");
 panel.addWidget("org.kde.plasma.systemtray");
 
+var bar = new Panel;
+bar.location = "top";
+bar.lengthMode = "fill";
+bar.floating = false;
+bar.hiding = "none";
+bar.height = 28;
+bar.addWidget("org.tenshistep.taskbar");
+
 var all = desktops();
 for (var i = 0; i < all.length; i++) {
     all[i].wallpaperPlugin = "org.kde.color";

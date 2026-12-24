@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "Windows and Tasks",
+        "Description": "Buttons for open windows; drag one to the front panel to keep its program there",
+        "Icon": "preferences-system-windows",
+        "Id": "org.tenshistep.taskbar",
+        "License": "MIT",
+        "Name": "TenshiSTEP Taskbar",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

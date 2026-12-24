@@ -5,6 +5,7 @@
 #   wayland  the same session under KWin's Wayland compositor, nested
 #   login    the SDDM greeter in test mode
 #   loginkeys  the login window's on-screen keyboard
+#   taskbar  drag taskbar buttons to the front panel, move one, take one off, and use the button menu
 #   scroll   both scrollers, left-to-right and right-to-left
 #   lists    a list being edited, and one whose colours change while it runs
 #   files    Dolphin with a selection, then a split view, then a rename
@@ -151,7 +152,7 @@ if [ $scene = logout ]; then   # no logind here, so its answers are written into
     P=~/.local/share/plasma/look-and-feel; G=$(ls /usr/lib/*/libexec/ksmserver-logout-greeter)
     ask() { # NAME PROMPT PENDING: open that prompt
         cp -r $P/org.tenshistep.desktop $P/org.tenshistep.$1; sed -i "s/org.tenshistep.desktop/org.tenshistep.$1/" $P/org.tenshistep.$1/metadata.json
-        sed -i "s/\bmaysd\b/true/g; s/\bcanLogout\b/true/g; s/spdMethods\.[A-Za-z]*/true/g; s/\bsoftwareUpdatePending\b/$3/g; s/on\([A-Z][a-z]*\)Requested/&/; s/^    Component.onCompleted: {/    onLogoutRequested: console.log('ASKED logout'); onHaltRequested: console.log('ASKED halt'); onRebootRequested: console.log('ASKED reboot'); onSuspendRequested: n => console.log('ASKED suspend', n); onCancelRequested: console.log('ASKED cancel'); onHaltUpdateRequested: console.log('ASKED halt-update'); onRebootUpdateRequested: console.log('ASKED reboot-update')\n&/; s/remaining: 30/remaining: ${4:-30}/" $P/org.tenshistep.$1/contents/logout/Logout.qml
+        sed -i "s/\bmaysd\b/true/g; s/\bcanLogout\b/true/g; s/spdMethods\.[A-Za-z]*/true/g; s/\bsoftwareUpdatePending\b/$3/g; s/on\([A-Z][a-z]*\)Requested/&/; s/^    Component.onCompleted: {/    onLogoutRequested: console.log('ASKED logout'); onHaltRequested: console.log('ASKED halt'); onRebootRequested: console.log('ASKED reboot'); onSuspendRequested: n => console.log('ASKED suspend', n); onCancelRequested: console.log('ASKED cancel'); onHaltUpdateRequested: console.log('ASKED halt-update'); onRebootUpdateRequested: console.log('ASKED reboot-update')\n&/" $P/org.tenshistep.$1/contents/logout/Logout.qml; sed -i "s/remaining: 30/remaining: ${4:-30}/" $P/org.tenshistep.$1/contents/logout/Countdown.qml
         $G --lookandfeel org.tenshistep.$1 >>/out/logout.log 2>&1 & g=$!; sleep 1.5
         gdbus call --session --dest org.kde.LogoutPrompt --object-path /LogoutPrompt --method org.kde.LogoutPrompt.$2 >/dev/null; sleep 2; }
     end() { kill $g 2>/dev/null; wait $g 2>/dev/null; sleep .3; }
@@ -185,4 +186,21 @@ dolphin ~ >/out/$scene-dolphin.log 2>&1 & wait_for 'wmctrl -l | grep -q Dolphin'
 /build/bin/gallery >/out/$scene-gallery.log 2>&1 & wait_for 'wmctrl -l | grep -q Gallery'
 wmctrl -r Dolphin -e 0,60,60,760,520; wmctrl -r Gallery -e 0,860,60,-1,-1; sleep .5
 wmctrl -a Gallery; sleep 2
+if [ $scene = taskbar ]; then
+    tiles() { grep -E '^(left|right)Tiles' ~/.config/plasma-org.kde.plasma.desktop-appletsrc | tr ',' '\n' | cut -d'|' -f1,2 | tr '\n' ' '; echo; }
+    drag() { # FROMX FROMY TOX TOY [NAME]: NAME takes a picture before letting go
+        xdotool mousemove $1 $2 mousedown 1; sleep .2; for i in 1 2 3 4 5 6; do xdotool mousemove_relative -- 4 3; sleep .06; done; sleep .5
+        for i in 1 2 3 4 5 6 7 8; do xdotool mousemove $(($1 + ($3 - $1) * i / 8)) $(($2 + ($4 - $2) * i / 8)); sleep .06; done
+        sleep .4; [ -z "$5" ] || shot $5; xdotool mouseup 1; sleep 1.5; }
+    kate >/dev/null 2>&1 & wait_for 'wmctrl -l | grep -q Kate'; sleep 1.5; shot taskbar; echo "before:  $(tiles)"
+    drag 440 14 575 950 taskbar-drag; shot taskbar-dropped; echo "added:   $(tiles)"        # Kate, left of Files
+    drag 60 14 1000 950; shot taskbar-moved; echo "moved:   $(tiles)"                       # Dolphin has a tile: it moves to the right
+    drag 260 14 1000 950; echo "gallery: $(tiles)"                                          # a program without a .desktop file
+    drag 440 14 800 500; echo "missed:  $(tiles)"                                           # let go over the desktop: nothing
+    xdotool mousemove 60 14 click 1; sleep 1; echo "active:  $(xdotool getactivewindow getwindowname)"; xdotool click 1; sleep 1; echo "then:    $(xdotool getactivewindow getwindowname)"
+    xdotool click 3; sleep 1; shot taskbar-menu; xdotool key Escape; sleep .5
+    xdotool mousemove 560 950; sleep .5; xdotool click 3; sleep 1; shot taskbar-remove
+    xdotool mousemove 660 839 click 1; sleep 1.5; echo "removed: $(tiles)"; shot taskbar-removed
+    xdotool mousemove 800 930 click 3; sleep 1; shot taskbar-nothing; xdotool key Escape; exit
+fi
 if [ $scene = menu ]; then shot menu; xdotool key Escape Escape; xdotool mousemove ${DRAWER:-666 917} click 1; sleep 1.5; shot drawer; else shot desktop; fi

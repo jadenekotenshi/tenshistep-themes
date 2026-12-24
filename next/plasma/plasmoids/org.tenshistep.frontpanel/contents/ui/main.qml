@@ -21,6 +21,40 @@ PlasmoidItem {
     readonly property var leftSlots: Plasmoid.configuration.leftTiles.map(parse)
     readonly property var rightSlots: Plasmoid.configuration.rightTiles.map(parse)
 
+    // Tiles can be added, by dropping a taskbar button here, and taken off from the right-click menu.
+    property var aimed: null       // the app tile last right-clicked
+    function save(left, right) {
+        const line = t => [t.title, t.launcher, t.extra.join(";")].join("|");
+        Plasmoid.configuration.leftTiles = left.map(line);
+        Plasmoid.configuration.rightTiles = right.map(line);
+    }
+    function launcherOf(s) {       // Plasma's task manager hands out the path of the .desktop file
+        const m = String(s).trim().match(/^file:.*\/applications\/(.*\.desktop)$/);
+        const u = m ? "applications:" + m[1].replace(/\//g, "-") : String(s).trim();
+        return /[|;,]/.test(u) ? "" : u;
+    }
+    function place(url, onLeft, index) {   // a program that has a tile already is moved, drawer and all
+        const sides = [leftSlots.slice(), rightSlots.slice()], to = onLeft ? 0 : 1;
+        let tile = { title: "", launcher: url, extra: [] };
+        for (let s = 0; s < 2; s++) {
+            const at = sides[s].findIndex(t => t.launcher === url);
+            if (at < 0) continue;
+            tile = sides[s].splice(at, 1)[0];
+            if (s === to && at < index) index--;
+        }
+        sides[to].splice(index, 0, tile);
+        save(sides[0], sides[1]);
+    }
+    function takeOff(url) { aimed = null; save(leftSlots.filter(t => t.launcher !== url), rightSlots.filter(t => t.launcher !== url)) }
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: root.aimed ? i18n("Remove %1 from Front Panel", root.aimed.title) : ""
+            icon.name: "list-remove"
+            visible: root.aimed !== null
+            onTriggered: root.takeOff(root.aimed.launcher)
+        }
+    ]
+
     property var apps: ({})        // launcher url -> installed application
     property var windows: []       // open windows
     property var drawerOwner: null
@@ -104,7 +138,7 @@ PlasmoidItem {
         readonly property var app: root.apps[modelData.launcher]
         readonly property var extras: modelData.extra.filter(u => root.apps[u] !== undefined)
         visible: app !== undefined
-        title: modelData.title
+        title: modelData.title || (app ? app.name : "")
         tip: app ? app.name : title
         icon: ""
         running: root.windowsOf(modelData.launcher).length > 0
@@ -173,7 +207,7 @@ PlasmoidItem {
                     }
                 ]
             }
-            Repeater { model: root.leftSlots; AppTile {} }
+            Repeater { id: leftTiles; model: root.leftSlots; AppTile {} }
 
             // Workspace switch with the lock, desktop, find and exit controls
             Bevel {
@@ -213,7 +247,7 @@ PlasmoidItem {
                 }
             }
 
-            Repeater { model: root.rightSlots; AppTile {} }
+            Repeater { id: rightTiles; model: root.rightSlots; AppTile {} }
             Tile {
                 id: windowsTile
                 title: i18n("Windows")
@@ -231,6 +265,42 @@ PlasmoidItem {
                 onDropped: urls => exec.run("kioclient move " + urls.map(u => "'" + String(u).replace(/'/g, "'\\''") + "'").join(" ") + " trash:/")
             }
             Grip {}
+        }
+        MouseArea {     // notes which tile a right click is on, then lets Plasma open the menu
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onPressed: e => {
+                let t = null;
+                for (const side of [leftTiles, rightTiles]) for (let i = 0; i < side.count; i++) {
+                    const o = side.itemAt(i);
+                    if (o && o.visible && e.x >= o.x && e.x < o.x + o.width) t = { title: o.title, launcher: o.modelData.launcher };
+                }
+                root.aimed = t; e.accepted = false;
+            }
+        }
+        DropArea {      // a button from the taskbar
+            id: landing
+            anchors.fill: parent
+            keys: ["text/x-orgkdeplasmataskmanager_taskurl"]
+            property bool onLeft: true
+            property int index: 0
+            property real mark: 0
+            function aim(x) {
+                onLeft = x < middle.x + middle.width / 2;
+                const side = onLeft ? leftTiles : rightTiles;
+                index = side.count; mark = onLeft ? middle.x : windowsTile.x;
+                for (let i = 0; i < side.count; i++) {
+                    const o = side.itemAt(i);
+                    if (o && o.visible && x < o.x + o.width / 2) { index = i; mark = o.x; break }
+                }
+            }
+            onEntered: d => aim(d.x)
+            onPositionChanged: d => aim(d.x)
+            onDropped: d => {
+                const url = root.launcherOf(d.getDataAsString(keys[0]));
+                if (url.length > 0) { root.place(url, onLeft, index); d.accept(Qt.CopyAction) }
+            }
+            Rectangle { visible: landing.containsDrag; x: landing.mark - 3; width: 5; height: parent.height; color: "#ffffff"; border.color: "#000000" }
         }
     }
 }
