@@ -102,7 +102,7 @@ button.flat:active, button.flat:checked, toolbar button:checked, toolbar button:
 /* pop-ups: 20 px high with the raised nub */
 combobox > box > button.combo, combobox button.combo, dropdown > button {{ min-height: 16px; padding: 1px 6px; }}
 combobox arrow, dropdown > button arrow {{ {img('Nub')} min-width: 16px; min-height: 16px; -gtk-icon-size: 16px; {'-gtk-icon-transform: none;' if three else ''} }}
-menubutton arrow {{ {img('Nub')} min-width: 16px; min-height: 16px; -gtk-icon-size: 16px; }}
+menubutton arrow {{ {img('Nub')} min-width: 16px; min-height: 16px; -gtk-icon-size: 16px; {'' if three else img('Nub').replace('-gtk-icon-source', 'background-image') + ' background-repeat: no-repeat; background-position: center; background-size: 16px 16px; -gtk-icon-source: none; -gtk-icon-transform: none; transform: none;'} }}
 
 /* check boxes and radio buttons */
 checkbutton check, treeview.view check, treeview.view.check, menu menuitem check, menuitem check, popover modelbutton check, check {{ min-width: 13px; min-height: 13px; padding: 0; -gtk-icon-size: 13px; {RAISED} }}
