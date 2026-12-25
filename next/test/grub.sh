@@ -1,12 +1,12 @@
 #!/bin/sh
 # test/grub.sh OUTDIR [WIDTHxHEIGHT [DEBIAN]] - show the GRUB theme in a UEFI VM (Apple silicon or arm64 host) and
 # take pictures: the menu, its last entry, the editor and the command line. Nothing is started. DEBIAN: 13 or forky.
-# Sizes from 2000 high get the double-size theme, as in install.sh.
+# Sizes from 2000 high get the double-size theme, as in install.sh. METAL=1 shows the steel one.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p "$1"; out=$(cd "$1" && pwd); size=${2:-1280x800}; deb=${3:-13}; high=${size#*x}
-fw=${FIRMWARE:-/opt/homebrew/share/qemu/edk2-aarch64-code.fd}; k=1; from=TenshiSTEP
-[ "$high" -lt 2000 ] || { k=2; from=TenshiSTEP-2x; }
-n=grub-$deb-$size; esp=$out/$n.esp; mkdir -p "$esp/EFI/BOOT"
+fw=${FIRMWARE:-/opt/homebrew/share/qemu/edk2-aarch64-code.fd}; k=1; from=TenshiSTEP${METAL:+-Metal}
+[ "$high" -lt 2000 ] || { k=2; from=$from-2x; }
+n=grub-$deb-$size${METAL:+-metal}; esp=$out/$n.esp; mkdir -p "$esp/EFI/BOOT"
 docker run --rm -v "$PWD/grub/$from":/theme:ro -v "$esp/EFI/BOOT":/out -e k=$k debian:"$deb" sh -euc '
 apt-get update -qq; apt-get install -y -qq --no-install-recommends grub-efi-arm64-bin grub-common fonts-urw-base35 >/dev/null 2>&1
 mkdir /out/t; cp /theme/* /out/t; f=/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf

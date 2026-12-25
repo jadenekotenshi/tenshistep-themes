@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Description": "OPENSTEP 4.2 look in brushed steel with a CDE style front panel",
+        "Icon": "tenshistep",
+        "Id": "org.tenshistep.metal",
+        "License": "MIT",
+        "Name": "TenshiSTEP Metal",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

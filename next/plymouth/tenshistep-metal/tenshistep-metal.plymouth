@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=TenshiSTEP Metal
+Description=OPENSTEP style boot panel in brushed steel
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tenshistep-metal
+ScriptFile=/usr/share/plymouth/themes/tenshistep-metal/tenshistep.script

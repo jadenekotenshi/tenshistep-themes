@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Description": "OPENSTEP 4.2 window frames in brushed steel",
+        "EnabledByDefault": false,
+        "License": "MIT",
+        "Name": "TenshiSTEP Metal"
+    },
+    "org.kde.kdecoration3": { "blur": false, "recommendedBorderSize": "Normal" }
+}

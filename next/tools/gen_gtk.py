@@ -2,8 +2,8 @@
 """Write the GTK 3 and GTK 4 themes. Sizes and glyphs are the Qt widget style's, read
 from glyphs.h. Both start from GTK's built-in theme, so controls not named here still work."""
 import os, re, shutil, struct, zlib
+import metal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'gtk', 'TenshiSTEP')
 RGBA = {'#': (0, 0, 0, 255), '+': (85, 85, 85, 255), 'o': (255, 255, 255, 255), '.': (0, 0, 0, 0), 'g': (170, 170, 170, 255)}
 
 def png(path, rows, k):
@@ -44,7 +44,9 @@ def firm(text):
         return ', '.join(p.strip() + ':not(#z)' for p in parts if p.strip()) + ' {'
     return re.sub(r'(?m)^([^\n@/{}][^{}\n]*?) \{', rule, text)
 
-def url(name): return f'-gtk-scaled(url("../assets/{name}.png"), url("../assets/{name}@2.png"))'
+def url(name):
+    if name.startswith('steel'): return f'url("../assets/{name}.png")'
+    return f'-gtk-scaled(url("../assets/{name}.png"), url("../assets/{name}@2.png"))'
 
 RAISED = 'border: 1px solid; border-color: #fff #000 #000 #fff; box-shadow: inset -1px -1px #555; border-radius: 0; background-color: #aaa; background-image: none; color: #000; text-shadow: none; -gtk-icon-shadow: none; outline-offset: -4px;'
 PUSHED = 'border-color: #000 #fff #fff #000; box-shadow: none; background-color: #fff; background-image: none; color: #000;'
@@ -58,7 +60,40 @@ ADWAITA = ':root {\n' + NAMES + '''  --headerbar-backdrop-color: #aaa; --sidebar
   --accent-color: #000; --window-radius: 0; --border-color: #555; --border-opacity: 1;
 }'''
 
-def css(v, base_import=True):
+# Brushed steel. Colour by colour, except on lists and in text, which stay smooth.
+SMOOTH = re.compile(r'treeview|iconview|list|gridview|columnview|\brow\b|\bview\b|entry|spinbutton:|textview|selection|tooltip|calendar|content-view|levelbar')
+def brushed(s):
+    grey = {'#aaa': (metal.STEEL, 'steel'), '#fff': (metal.LIGHT, 'steel-light'), '#000': (metal.TITLE, 'steel-title'), '#999': ((152, 155, 160), 'steel-tab')}
+    sheen = 'linear-gradient(rgba(255, 255, 255, .18), rgba(0, 0, 0, .1))'
+    def rule(m):
+        sel, body = m.group(1), m.group(2)
+        if sel.startswith('@') or ':root' in sel or sel.endswith('arrow'): return m.group(0)
+        if 'background-color: transparent' in body: return f'{sel} {{{body} background-image: none; }}'
+        inner = [x for x in sel.split(', ') if x.endswith((' label', ' *'))]       # text in a control: no patch of its own
+        if inner and 'background-color' in body and len(inner) < sel.count(', ') + 1:
+            words = re.sub(r'(background-\w+|border-color|box-shadow): [^;]*;', '', body)
+            return rule(re.match(r'(.*?)\x00(.*)', ', '.join(x for x in sel.split(', ') if x not in inner) + '\0' + body)) + f"\n{', '.join(inner)} {{{words}}}"
+        colour = re.findall(r'background-color: (#\w+);', body); own = re.findall(r'background-image: (-gtk-scaled\(.*?\)\));', body)
+        pressed = 'border-color: #000 #fff #fff #000' in body; control = 'border-color: #fff #000 #000 #fff' in body
+        if colour and colour[-1] == '#808080':
+            return f"{sel} {{{re.sub(r'background-(image|repeat|position): [^;]*;', '', body)} background-image: {url('steel-trough')}; background-repeat: repeat; }}"
+        if SMOOTH.search(sel.replace('sidebar list', '')) and not control and not pressed:
+            return f"{sel} {{{body.replace('background-color: #aaa', 'background-color: ' + metal.hexa(metal.LIST))}}}"
+        if own and not colour and 'button' in sel: colour, control = ['#aaa'], True      # the default button's arrow
+        if not colour or colour[-1] not in grey: return m.group(0)
+        tone, name = grey[colour[-1]]
+        layers = [(own[-1], 'no-repeat', (re.findall(r'background-position: ([^;]*);', body) or ['center'])[-1])] if own else []
+        if control: layers.append((sheen, 'no-repeat', '0 0'))
+        layers.append((url(name), 'repeat', '0 0'))
+        body = re.sub(r'background-(image|repeat|position|color): [^;]*;', '', body)
+        return (f"{sel} {{{body} background-color: {metal.hexa(tone)}; background-image: {', '.join(l[0] for l in layers)};"
+                f" background-repeat: {', '.join(l[1] for l in layers)}; background-position: {', '.join(l[2] for l in layers)}; }}")
+    head, rest = s.split('\n* {', 1)
+    head = head.replace('#aaa', metal.hexa(metal.STEEL)).replace('headerbar-bg-color: #000', 'headerbar-bg-color: ' + metal.hexa(metal.TITLE))
+    rest = '\n'.join(re.sub(r'^([^{}]+?) \{(.*)\}$', rule, line) for line in ('* {' + rest).split('\n'))
+    return head + '\n' + rest
+
+def css(v, base_import=True, steel=False):
     three = v == 3
     base = ('resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css' if three
             else 'resource:///org/gtk/libgtk/theme/Default/Default-light.css')
@@ -248,10 +283,12 @@ headerbar:backdrop windowtitle label { color: #000; }
 .card, list.boxed-list, list.content { background-color: #aaa; border-radius: 0; box-shadow: 0 0 0 1px #555, inset 1px 1px #fff; }
 .navigation-sidebar, .sidebar-pane, .content-pane { background-color: #aaa; }
 ''')
+    if steel: s = brushed(s)
     head, body = s.split('\n* {', 1)
     return head + '\n' + firm('* {' + body)
 
-def main():
+def main(name, steel=False):
+    OUT = os.path.join(ROOT, 'gtk', name)
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT + '/assets')
     g = glyphs()
     g['CheckBox'], g['CheckBoxOff'] = pad(g['Check'], 13, 13), pad(g['CheckOff'], 13, 13)
@@ -263,8 +300,12 @@ def main():
         for k, suffix in ((1, ''), (2, '@2')): png(f'{OUT}/assets/{n}{suffix}.png', rows, k)
     for v in (3, 4):
         d = f'{OUT}/gtk-{v}.0'; os.makedirs(d)
-        for name in ('gtk.css', 'gtk-dark.css'): open(f'{d}/{name}', 'w').write(css(v))
+        for sheet in ('gtk.css', 'gtk-dark.css'): open(f'{d}/{sheet}', 'w').write(css(v, steel=steel))
     # libadwaita ignores themes; install.sh points the user's own GTK 4 style sheet at this.
-    open(f'{OUT}/gtk-4.0/adwaita.css', 'w').write(css(4, False))
-    open(OUT + '/index.theme', 'w').write('[Desktop Entry]\nType=X-GNOME-Metatheme\nName=TenshiSTEP\nComment=OPENSTEP 4.2 look for GTK 3 and GTK 4\nEncoding=UTF-8\n\n[X-GNOME-Metatheme]\nGtkTheme=TenshiSTEP\nIconTheme=TenshiSTEP\nCursorTheme=TenshiSTEP-Pointers\n')
-main()
+    open(f'{OUT}/gtk-4.0/adwaita.css', 'w').write(css(4, False, steel))
+    open(OUT + '/index.theme', 'w').write('[Desktop Entry]\nType=X-GNOME-Metatheme\nName=' + name.replace('-', ' ') + '\nComment=OPENSTEP 4.2 look for GTK 3 and GTK 4\nEncoding=UTF-8\n\n[X-GNOME-Metatheme]\nGtkTheme=' + name + '\nIconTheme=TenshiSTEP\nCursorTheme=TenshiSTEP-Pointers\n')
+    if steel:
+        for n, c in (('steel', metal.STEEL), ('steel-light', metal.LIGHT), ('steel-title', metal.TITLE), ('steel-tab', (152, 155, 160)), ('steel-trough', metal.TROUGH)):
+            metal.steel(f'{OUT}/assets/{n}.png', c)
+main('TenshiSTEP')
+main('TenshiSTEP-Metal', True)

@@ -108,7 +108,7 @@ public:
         p->fillRect(r, Black);
         // Title bar
         const QRect t = max ? QRect(r.x(), r.y(), r.width(), Title - 1) : QRect(r.x() + 1, r.y() + 1, r.width() - 2, Title - 2);
-        p->fillRect(t, key ? Black : Light);
+        fill(p, t, !key ? Light : Metal ? QColor(0x39, 0x3b, 0x40) : Black);
         edge(p, t, key ? Light : White, Dark);
         // Caption, centred on the window but kept clear of the buttons
         const int lx = m_left->buttons().isEmpty() ? t.left() : int(m_left->geometry().right());
@@ -130,7 +130,7 @@ public:
         if (borderBottom() > 1) {
             // dark line, white line, six rows of grey, black outline
             const QRect b(r.x() + 1, r.bottom() - Foot + 1, r.width() - 2, Foot - 1);
-            p->fillRect(b, Light);
+            fill(p, b, Light);
             p->fillRect(b.left(), b.top(), b.width(), 1, Dark);
             p->fillRect(b.left(), b.top() + 1, b.width(), 1, White);
             if (b.width() > Corner * 3)
@@ -160,5 +160,9 @@ private:
     DecorationButtonGroup *m_left = nullptr, *m_right = nullptr;
 };
 
+#ifdef TENSHISTEP_METAL
+K_PLUGIN_FACTORY_WITH_JSON(TenshiDecorationFactory, "metal.json", registerPlugin<TenshiDecoration>();)
+#else
 K_PLUGIN_FACTORY_WITH_JSON(TenshiDecorationFactory, "metadata.json", registerPlugin<TenshiDecoration>();)
+#endif
 #include "decoration.moc"

@@ -41,7 +41,7 @@ Item {
         Rectangle { anchors.fill: parent; color: key.down ? "#ffffff" : "#000000" }
         Rectangle { width: parent.width - 1; height: parent.height - 1; color: key.down ? "#000000" : "#ffffff" }
         Rectangle { x: 1; y: 1; width: parent.width - 2; height: parent.height - 2; color: key.down ? "#ffffff" : "#555555" }
-        Rectangle { x: 1; y: 1; width: parent.width - 3; height: parent.height - 3; color: key.down ? "#ffffff" : "#aaaaaa" }
+        Face { x: 1; y: 1; width: parent.width - 3; height: parent.height - 3; lit: key.down }
         Text { anchors.centerIn: parent; text: key.label; textFormat: Text.PlainText; color: "#000000"; font.family: board.fontFamily; font.pixelSize: key.label.length > 1 ? 12 : 16 }
         MouseArea { id: area; anchors.fill: parent; onPressed: { board.touched(); key.hit() } }
         Timer { interval: 450; running: key.repeats && area.pressed; repeat: true; onTriggered: { interval = 60; board.touched(); key.hit() } onRunningChanged: if (!running) interval = 450 }
@@ -64,7 +64,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#000000" }
     Rectangle { x: 1; y: 1; width: parent.width - 2; height: parent.height - 2; color: "#555555" }
     Rectangle { x: 1; y: 1; width: parent.width - 3; height: parent.height - 3; color: "#ffffff" }
-    Rectangle { x: 2; y: 2; width: parent.width - 4; height: parent.height - 4; color: "#aaaaaa" }
+    Face { x: 2; y: 2; width: parent.width - 4; height: parent.height - 4; sheen: false }
     MouseArea { anchors.fill: parent; onPressed: board.touched() }
 
     Column {

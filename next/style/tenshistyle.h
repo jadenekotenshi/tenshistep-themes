@@ -30,10 +30,16 @@ public:
 class TenshiStylePlugin : public QStylePlugin
 {
     Q_OBJECT
+#ifdef TENSHISTEP_METAL
+    Q_PLUGIN_METADATA(IID QStyleFactoryInterface_iid FILE "tenshistep-metal.json")
+    static constexpr const char *Key = "tenshistep-metal";
+#else
     Q_PLUGIN_METADATA(IID QStyleFactoryInterface_iid FILE "tenshistep.json")
+    static constexpr const char *Key = "tenshistep";
+#endif
 public:
     QStyle *create(const QString &key) override
     {
-        return key.compare(QLatin1String("tenshistep"), Qt::CaseInsensitive) ? nullptr : new TenshiStyle;
+        return key.compare(QLatin1String(Key), Qt::CaseInsensitive) ? nullptr : new TenshiStyle;
     }
 };

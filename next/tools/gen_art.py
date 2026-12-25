@@ -4,7 +4,8 @@
 Needs rsvg-convert. Geometry and greys of the panel follow the OPENSTEP 4.2
 login window (462x260, 3 px bevel, radial grey) measured from a running system.
 """
-import json, os, subprocess, sys
+import base64, json, os, subprocess, sys
+import metal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, 'art')
 BACK = '#555577'
@@ -68,6 +69,18 @@ DEFS = ('<linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop offset="0" 
 def rule(y):
     return f'<rect x="3" y="{y}" width="{W-7}" height="1" fill="#292929"/><rect x="3" y="{y+1}" width="{W-7}" height="1" fill="#d5d5d5"/>'
 
+def brushed(w, h, base=metal.STEEL):
+    """An SVG picture of steel. One picture for every scale, so the grain stays the same from GRUB to the login window."""
+    rows = [(r * 2)[:w] for r in (metal.BIG * 2)[:h]]
+    return f'<image width="{w}" height="{h}" href="data:image/png;base64,{base64.b64encode(metal.steel(None, base, rows)).decode()}"/>'
+SHADE = ('<radialGradient id="shade" gradientUnits="userSpaceOnUse" cx="231" cy="78" r="300"><stop offset="0" stop-color="#fff" stop-opacity=".2"/>'
+         '<stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient>')
+def in_steel(body, h):
+    """The same panel with steel for its face."""
+    face = f'<rect width="{W}" height="{h}" fill="url(#face)"/>'
+    assert face in body
+    return body.replace(face, brushed(W, h) + face.replace('#face', '#shade'))
+
 def panel(rules=True, mark=True, cube_at=(198, 176, 66)):
     b = f'<rect width="{W}" height="{H}" fill="url(#face)"/>'
     b += f'<polygon points="0,0 {W},0 {W-4},3 3,3 3,{H-4} 0,{H}" fill="#e4e4ee"/>'
@@ -88,14 +101,16 @@ def grub_panel():
     b += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#fff"/><path d="M{x} {y} h{w} l-1 1 h-{w-2} v{h-2} l-1 1 z" fill="#555"/>'
     b += f'<rect x="{x+1}" y="{y+1}" width="{w-2}" height="{h-2}" fill="#000"/><rect x="{x+2}" y="{y+2}" width="{w-3}" height="{h-3}" fill="#aaa"/>'
     return b + cube(198, GH - 72, 60)
-def grub_theme(k):
+def grub_theme(k, steel=False):
     """theme.txt and its pictures. GRUB cannot scale them, so there is one set per size."""
-    d = os.path.join(ROOT, 'grub', 'TenshiSTEP' + ('-2x' if k == 2 else '')); os.makedirs(d, exist_ok=True)
+    d = os.path.join(ROOT, 'grub', 'TenshiSTEP' + ('-Metal' if steel else '') + ('-2x' if k == 2 else '')); os.makedirs(d, exist_ok=True)
     def pic(name, w, h, body): 
-        p = os.path.join(d, 't.svg'); open(p, 'w').write(svg(w, h, body, DEFS))
+        p = os.path.join(d, 't.svg'); open(p, 'w').write(svg(w, h, body, DEFS + SHADE if steel else DEFS))
         subprocess.check_call(['rsvg-convert', p, '-w', str(w * k), '-h', str(h * k), '-o', os.path.join(d, name)]); os.remove(p)
     flat = lambda c: f'<rect width="8" height="8" fill="{c}"/>'
-    pic('panel.png', W, GH, grub_panel())
+    whole = grub_panel()
+    if steel: whole = in_steel(whole.replace('fill="#aaa"', f'fill="{metal.hexa(metal.LIST)}"'), GH)
+    pic('panel.png', W, GH, whole)
     # The side pieces indent the text and still belong to the white selection.
     for n, bw in (('c', 8), ('w', 5), ('e', 5)): pic(f'select_{n}.png', bw, 8, flat('#fff'))
     # GRUB draws no bar lower than 28 px, or than its font and edges together,
@@ -104,7 +119,8 @@ def grub_theme(k):
     pic('bar_c.png', 8, 8, flat('#555'))
     for n in 'ns': pic(f'bar_{n}.png', 8, edge, '')
     pic('fill_c.png', 8, 8, flat('#fff'))
-    pic('knob_c.png', 8, 8, flat('#aaa')); pic('slot_c.png', 8, 8, flat('#555'))
+    if steel: pic('knob_c.png', 14, 32, brushed(14, 32)); pic('slot_c.png', 8, 8, flat(metal.hexa(metal.TROUGH)))
+    else: pic('knob_c.png', 8, 8, flat('#aaa')); pic('slot_c.png', 8, 8, flat('#555'))
     # Raised edges for the scroller's knob.
     for n, bw, bh, c in (('n', 8, 1, '#fff'), ('w', 1, 8, '#fff'), ('s', 8, 1, '#000'), ('e', 1, 8, '#000'), ('nw', 1, 1, '#fff'), ('ne', 1, 1, '#000'), ('sw', 1, 1, '#000'), ('se', 1, 1, '#000')):
         pic(f'knob_{n}.png', bw, bh, f'<rect width="{bw}" height="{bh}" fill="{c}"/>')
@@ -209,7 +225,13 @@ def main():
     login = out('panel-login.svg', svg(W, H, panel(), DEFS))               # login adds its fields live
     for s in (1, 2): png(full, f'panel@{s}x.png', W * s)
     png(cube_svg, 'cube.png', 256)
-    for k in (1, 2): grub_theme(k)
+    for k in (1, 2): grub_theme(k); grub_theme(k, steel=True)
+    # TenshiSTEP Metal's panel goes straight to where it is used.
+    m = out('metal.svg', svg(W, H, in_steel(panel(), H), DEFS + SHADE)); lnf = '../plasma/look-and-feel/org.tenshistep.metal/contents/'
+    png(m, '../plymouth/tenshistep-metal/panel.png', W)
+    for d in ('../plymouth/tenshistep-metal/panel2', '../sddm/TenshiSTEP-Metal/panel', '../lockscreen/org.tenshistep.lockscreen.metal/contents/lockscreen/panel', lnf + 'splash/images/panel'):
+        png(m, d + '.png', 2 * W)
+    os.remove(m)
     # Firmware splash: panel centred on the backdrop. BMP is what firmware tools take.
     for w, h in ((1024, 768), (1920, 1080), (2560, 1440), (3840, 2160)):
         k = 2 if h >= 2000 else 1

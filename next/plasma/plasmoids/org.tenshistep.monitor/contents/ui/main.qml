@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import org.kde.ksvg as KSvg
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.plasma5support as P5Support
@@ -26,7 +27,10 @@ PlasmoidItem {
         id: exec
         engine: "executable"
         onNewData: source => disconnectSource(source)
-        function run(cmd) { connectSource(cmd) }
+        // Plasma ignores a command that is running already, and the first "place" runs as long as the dock
+        // does. So number them, as a comment for the shell, or the dock could never go back to where it began.
+        property int count: 0
+        function run(cmd) { connectSource(cmd + " #" + ++count) }
     }
     function rate(bytes) {         // short enough for a tile
         const u = ["", "K", "M", "G"]; let v = Number(bytes) || 0, i = 0;
@@ -63,13 +67,15 @@ PlasmoidItem {
         }
         // Tell the dock where this panel ends.
         readonly property var panel: Window.window
+        readonly property bool metal: KSvg.ImageSet.imageSetName === "TenshiSTEP-Metal"
+        onMetalChanged: soon.restart()
         readonly property rect screen: Plasmoid.containment.screenGeometry
         function tell() {
             if (!panel || screen.width <= 0) return;
             // On Wayland KWin puts this panel below one along the top without telling Plasma, which still says 0.
             const start = Qt.platform.pluginName === "wayland" ? Math.max(panel.y - screen.y, Plasmoid.containment.availableScreenRect.y) : panel.y - screen.y;
             const end = start + panel.height;
-            exec.run(["tenshistep-dock place", screen.x, screen.y, screen.width, screen.height, end, panel.width].map(v => typeof v === "number" ? Math.round(v) : v).join(" "));
+            exec.run(["tenshistep-dock place", screen.x, screen.y, screen.width, screen.height, end, panel.width, metal ? 1 : 0].map(v => typeof v === "number" ? Math.round(v) : v).join(" "));
         }
         Timer { id: soon; interval: 400; running: true; onTriggered: column.tell() }
         onScreenChanged: soon.restart()

@@ -69,7 +69,8 @@ Rectangle {
             width: Math.max(420, main.implicitWidth + 32, updates.implicitWidth + 32)
             height: body.y + Math.max(body.height, 20) + 24 + buttons.height + 16
             x: Math.floor((parent.width - width) / 2); y: Math.floor((parent.height - height) / 2)
-            color: "#aaaaaa"; border.color: "#000000"
+            border.color: "#000000"
+            Face { anchors.fill: parent; anchors.margins: 1; sheen: false }
             MouseArea { anchors.fill: parent }      // a click beside a button must not cancel
             Rectangle { x: 1; y: 1; width: parent.width - 2; height: 1; color: "#ffffff" }
             Rectangle { x: 1; y: 1; width: 1; height: parent.height - 2; color: "#ffffff" }

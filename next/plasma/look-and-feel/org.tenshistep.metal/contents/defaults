@@ -1,0 +1,35 @@
+[kdeglobals][KDE]
+widgetStyle=TenshiSTEP-Metal
+
+[kdeglobals][General]
+ColorScheme=TenshiSTEPMetal
+font=Nimbus Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Nimbus Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Nimbus Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Nimbus Sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=Liberation Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Nimbus Sans,9,-1,5,700,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][Icons]
+Theme=TenshiSTEP
+
+[kcminputrc][Mouse]
+cursorTheme=TenshiSTEP-Pointers
+
+[plasmarc][Theme]
+name=TenshiSTEP-Metal
+
+[Wallpaper]
+Image=TenshiSTEP
+
+[kwinrc][org.kde.kdecoration2]
+library=org.tenshistep.metal
+theme=
+ButtonsOnLeft=I
+ButtonsOnRight=X
+
+[ksplashrc][KSplash]
+Theme=org.tenshistep.metal
+Engine=KSplashQML

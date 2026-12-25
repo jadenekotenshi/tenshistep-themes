@@ -12,7 +12,7 @@ Item {
     activeFocusOnTab: true
     function step(forward) { nextItemInFocusChain(forward).forceActiveFocus() }
 
-    Rectangle { anchors.fill: parent; color: b.down ? "#ffffff" : "#aaaaaa" }
+    Face { anchors.fill: parent; lit: b.down }
     Rectangle { width: parent.width; height: 1; color: b.down ? "#000000" : "#ffffff" }
     Rectangle { width: 1; height: parent.height; color: b.down ? "#000000" : "#ffffff" }
     Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: b.down ? "#ffffff" : "#000000" }
