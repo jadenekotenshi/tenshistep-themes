@@ -1,0 +1,62 @@
+# TenshiSTEP for GRUB, written by tools/gen_art.py. ./install.sh --grub installs it and makes its fonts.
+# The panel's top edge is where the 520 px high boot panel's is, so only the lower part changes when that follows.
+title-text: ""
+desktop-color: "#555577"
+terminal-font: "GNU Unifont Regular 16"
+terminal-border: "0"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+
++ boot_menu {
+    left = 50%-426
+    top = 50%-52
+    width = 854
+    height = 242
+    item_font = "TenshiSTEP Regular 24"
+    item_color = "#000000"
+    selected_item_color = "#000000"
+    selected_item_pixmap_style = "select_*.png"
+    item_height = 40
+    item_padding = 0
+    item_spacing = 0
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    scrollbar = true
+    scrollbar_slice = "center"
+    scrollbar_width = 32
+    scrollbar_thumb = "knob_*.png"
+    scrollbar_frame = "slot_*.png"
+}
++ label {
+    left = 50%-462
+    top = 50%+236
+    width = 924
+    height = 40
+    id = "__timeout__"
+    text = "Starting in %d seconds"
+    font = "TenshiSTEP Regular 28"
+    color = "#000000"
+    align = "center"
+}
++ progress_bar {
+    left = 50%-200
+    top = 50%+272
+    width = 400
+    height = 40
+    id = "__timeout__"
+    text = ""
+    font = "TenshiSTEP Thin Regular 6"
+    bar_style = "bar_*.png"
+    highlight_style = "fill_*.png"
+}
+# GRUB draws the first item on top, so the panel comes last.
++ image {
+    left = 50%-462
+    top = 50%-260
+    width = 924
+    height = 724
+    file = "panel.png"
+}

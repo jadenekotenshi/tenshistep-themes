@@ -3,6 +3,7 @@
 #   ./install.sh            build the plugins, install the desktop theme for this user
 #   ./install.sh --login    also install the SDDM and Plymouth themes (system-wide)
 #   ./install.sh --apply    switch this session to TenshiSTEP (replaces your panels, after a backup)
+#   ./install.sh --grub     install the GRUB theme only (system-wide); --grub-remove takes it away again
 #   ./install.sh --remove   take the per-user files away again
 # Plugins and login/boot themes need root; sudo is used for those steps only.
 set -eu
@@ -105,6 +106,51 @@ if [ "${1:-}" = "--apply" ]; then
     plasma-apply-lookandfeel -a org.tenshistep.desktop --resetLayout
     dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig 2>/dev/null || true
     echo "Applied. Log out and in once so every running program picks up the fonts, widgets, pointers and lock screen."
+    exit 0
+fi
+
+# GRUB reads this file after /etc/default/grub, so the settings there stay as they are.
+grub_conf=/etc/default/grub.d/tenshistep.cfg; grub_themes=/boot/grub/themes
+if [ "${1:-}" = "--grub-remove" ]; then
+    sudo rm -rf "$grub_conf" "$grub_themes/TenshiSTEP"
+    sudo update-grub
+    echo "Removed the GRUB theme."
+    exit 0
+fi
+if [ "${1:-}" = "--grub" ]; then
+    PATH="$PATH:/usr/sbin"
+    if [ ! -f /etc/default/grub ] || ! command -v update-grub >/dev/null || ! command -v grub-mkfont >/dev/null; then
+        echo "GRUB is not set up on this system; nothing was changed."; exit 1
+    fi
+    font="$(fc-match -f '%{file}' 'Nimbus Sans:style=Regular:fontformat=CFF')"
+    case "$font" in *NimbusSans-Regular*) ;; *) echo "Install fonts-urw-base35 first; nothing was changed."; exit 1 ;; esac
+    # GRUB cannot scale a theme. The kernel starts in the mode GRUB leaves, and logs its height.
+    high="$(sudo journalctl -k -b --no-pager 2>/dev/null | sed -nE 's/.*(efifb: mode is |mode=)[0-9]+x([0-9]+)x.*/\2/p' | head -1)"
+    # Some drivers log nothing; on a real computer the screen's own size is then the likely one.
+    if [ -z "$high" ] && ! systemd-detect-virt -q 2>/dev/null; then
+        high="$(cat /sys/class/drm/*/modes 2>/dev/null | sed -n 's/^[0-9]*x\([0-9]*\).*/\1/p' | sort -n | tail -1)"
+    fi
+    k=1; from=grub/TenshiSTEP
+    if [ "${high:-0}" -ge 2000 ]; then k=2; from=grub/TenshiSTEP-2x; fi
+    new="$(mktemp -d)"; trap 'rm -rf "$new"' EXIT
+    cp "$from"/* "$new/"
+    for px in 12 14; do grub-mkfont -n TenshiSTEP -s $((px * k)) -o "$new/sans$px.pf2" "$font" >/dev/null 2>&1; done   # it grumbles about one odd glyph
+    grub-mkfont -n "TenshiSTEP Thin" -s $((3 * k)) -r 0x20-0x7e -o "$new/thin.pf2" "$font"   # for the bar
+    sudo mkdir -p "$grub_themes" /etc/default/grub.d
+    sudo rm -rf "$grub_themes/TenshiSTEP"
+    sudo cp -R "$new" "$grub_themes/TenshiSTEP"
+    sudo chmod -R u=rwX,go=rX "$grub_themes/TenshiSTEP"
+    # The second picture is for the command line and the lines shown while Linux loads.
+    printf 'GRUB_THEME=%s/theme.txt\nGRUB_BACKGROUND=%s/backdrop.png\n' "$grub_themes/TenshiSTEP" "$grub_themes/TenshiSTEP" | sudo tee "$grub_conf" >/dev/null
+    sudo update-grub
+    echo
+    echo "Installed the GRUB theme; it shows the next time you start. To undo: ./install.sh --grub-remove"
+    if grep -qE '^GRUB_TERMINAL(_OUTPUT)?=.*(console|serial)' /etc/default/grub; then
+        echo "GRUB_TERMINAL in /etc/default/grub asks for a text menu, so the theme will not show until that line is removed."
+    fi
+    if grep -qE '^GRUB_TIMEOUT(=.?0|_STYLE=.?(hidden|countdown))' /etc/default/grub; then
+        echo "GRUB is set to start without showing its menu. Hold Shift or press Esc while starting to see it."
+    fi
     exit 0
 fi
 
