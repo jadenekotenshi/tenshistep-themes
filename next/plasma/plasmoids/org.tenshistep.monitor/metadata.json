@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "System Information",
+        "Description": "Processor, memory, network and disk tiles, with a dock for Window Maker dockapps below them",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.tenshistep.monitor",
+        "License": "MIT",
+        "Name": "TenshiSTEP Monitors",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

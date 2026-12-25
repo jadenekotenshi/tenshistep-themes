@@ -1,0 +1,11 @@
+# Only needed for ./install.sh --dock. The headers come along with qt6-base-dev on Debian.
+find_library(XCB_LIBRARY xcb)
+find_path(XCB_INCLUDE_DIR xcb/xcb.h)
+if(XCB_LIBRARY AND XCB_INCLUDE_DIR)
+    add_executable(tenshistep-dock dock.cpp)
+    target_include_directories(tenshistep-dock PRIVATE ${XCB_INCLUDE_DIR})
+    target_link_libraries(tenshistep-dock PRIVATE Qt6::Widgets Qt6::DBus ${XCB_LIBRARY})
+    install(TARGETS tenshistep-dock ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+else()
+    message(STATUS "xcb not found: building without the dock for Window Maker dockapps")
+endif()
