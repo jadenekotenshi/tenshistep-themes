@@ -12,7 +12,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#000000" }
     Rectangle { width: 127; height: 127; color: "#ffffff" }
     Rectangle { x: 2; y: 2; width: 125; height: 125; color: "#26262a" }
-    Image { x: 2; y: 2; width: 124; height: 124; sourceSize: Qt.size(124, 124); source: "tile.svg" }
+    Shade { x: 2; y: 2; width: 124; height: 124 }
 
     Rectangle { x: 12; y: 10; width: 104; height: 34; color: "#ffffff" }
     Rectangle { x: 12; y: 10; width: 103; height: 33; color: "#555555" }

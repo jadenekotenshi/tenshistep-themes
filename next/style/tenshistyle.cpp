@@ -18,6 +18,7 @@
 using namespace Next;
 
 namespace {
+constexpr const char *Scheme = Metal ? "TenshiSTEPMetal" : "TenshiSTEP", *GreyLists = Metal ? "tenshistep/GreyLists-Metal.colors" : "tenshistep/GreyLists.colors";
 constexpr int Bar = 19;  // scroller thickness, with the black line that parts it from the content
 constexpr char Tinted[] = "_tenshistep_tinted";
 constexpr int Btn = 16;  // scroller button
@@ -48,6 +49,7 @@ QBrush paper(const QStyleOption *o)
         QMetaObject::invokeMethod(field, [field, c = app.color(QPalette::Highlight)] { field->setProperty("selectionColor", c); }, Qt::QueuedConnection);
     return app.brush(QPalette::Base);
 }
+using Next::face;
 bool on(const QStyleOption *o, QStyle::StateFlag f) { return o->state & f; }
 
 void triangle(QPainter *p, const QRect &r, Qt::ArrowType a, const QColor &c, int s = 4)
@@ -79,6 +81,7 @@ void button(QPainter *p, const QRect &r, bool down, const QColor &f)
 }
 void stipple(QPainter *p, const QRect &r)
 {
+    if (Metal) { fill(p, r, QColor(0x80, 0x82, 0x87)); return; }     // the dither and the grain would flicker together
     p->fillRect(r, Light);
     p->fillRect(r, QBrush(Dark, Qt::Dense4Pattern));
 }
@@ -100,6 +103,12 @@ bool isFieldInList(const QWidget *w)
         if (isList(p)) return true;
     return false;
 }
+// Names and files are easier to read off a smooth surface, so in metal lists are a flat shade below it.
+QColor listGrey(const QPalette &app, QPalette::ColorGroup g = QPalette::Current)
+{
+    const QColor c = app.color(g, QPalette::Window);
+    return Metal ? c.darker(106) : c;
+}
 void tint(QWidget *w)
 {
     const QPalette app = QApplication::palette();
@@ -107,7 +116,7 @@ void tint(QWidget *w)
         // The inactive half of a split view arrives as see-through white, which would
         // vanish on grey: show it a shade darker.
         QPalette pal = w->palette();
-        const QColor now = pal.color(QPalette::Base), grey = app.color(QPalette::Window);
+        const QColor now = pal.color(QPalette::Base), grey = listGrey(app);
         const QColor want = now.alpha() < 255 ? grey.darker(112) : grey;
         if (now == grey || now == grey.darker(112)) return;
         pal.setColor(QPalette::Base, want);
@@ -117,7 +126,7 @@ void tint(QWidget *w)
     const bool list = isList(w);
     QPalette pal;      // only the roles set here override what the widget inherits
     for (auto g : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        const QColor paper = app.color(g, QPalette::Base), grey = app.color(g, QPalette::Window);
+        const QColor paper = app.color(g, QPalette::Base), grey = listGrey(app, g);
         pal.setColor(g, QPalette::Base, list ? grey : paper);
         pal.setColor(g, QPalette::AlternateBase, list ? grey : app.color(g, QPalette::AlternateBase));
         pal.setColor(g, QPalette::Highlight, list ? paper : app.color(g, QPalette::Highlight));
@@ -136,8 +145,8 @@ void knob(QPainter *p, const QRect &r, const QColor &f)
 // same as text. Give that program alone a copy of the scheme with grey lists.
 static const char SchemePath[] = "KDE_COLOR_SCHEME_PATH";
 static KSharedConfigPtr globals() { return KSharedConfig::openConfig(QStringLiteral("kdeglobals")); }
-static bool ourScheme() { return globals()->group(QStringLiteral("General")).readEntry("ColorScheme") == QLatin1String("TenshiSTEP"); }
-static QString greyLists() { return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("tenshistep/GreyLists.colors")); }
+static bool ourScheme() { return globals()->group(QStringLiteral("General")).readEntry("ColorScheme") == QLatin1String(Scheme); }
+static QString greyLists() { return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QLatin1String(GreyLists)); }
 
 TenshiStyle::TenshiStyle() : QProxyStyle(QStyleFactory::create(QStringLiteral("Fusion")))
 {
@@ -172,7 +181,14 @@ QPalette TenshiStyle::standardPalette() const
         pal.setColor(QPalette::Disabled, r, Dark);
     return pal;
 }
-void TenshiStyle::polish(QPalette &pal) { pal.setColor(QPalette::Shadow, Black); }
+void TenshiStyle::polish(QPalette &pal)
+{
+    pal.setColor(QPalette::Shadow, Black);
+#ifdef TENSHISTEP_METAL
+    for (auto g : {QPalette::Active, QPalette::Inactive, QPalette::Disabled})
+        pal.setBrush(g, QPalette::Window, steel(pal.color(g, QPalette::Window)));
+#endif
+}
 
 void TenshiStyle::polish(QWidget *w)
 {
@@ -435,7 +451,7 @@ void TenshiStyle::drawPrimitive(PrimitiveElement e, const QStyleOption *o, QPain
         p->fillRect(r.left(), r.bottom(), r.width(), 1, White);
         return;
     case PE_FrameMenu: case PE_FrameWindow: edge(p, r, Black, Black); return;
-    case PE_PanelMenu: p->fillRect(r, face(o)); return;
+    case PE_PanelMenu: fill(p, r, face(o)); return;
     case PE_PanelTipLabel: p->fillRect(r, White); edge(p, r, Black, Black); return;
     case PE_PanelStatusBar: p->fillRect(r.left(), r.top(), r.width(), 1, White); return;
     case PE_FrameStatusBarItem: return;
@@ -449,7 +465,7 @@ void TenshiStyle::drawPrimitive(PrimitiveElement e, const QStyleOption *o, QPain
     case PE_IndicatorCheckBox: {
         QRect b(0, 0, 15, 15);
         b.moveCenter(r.center());
-        raised(p, b, down ? White : face(o));
+        raised(p, b, down ? Lit : face(o));
         if (on(o, State_NoChange)) p->fillRect(b.adjusted(4, 6, -5, -6), ink);
         else if (checked) glyph(p, b.x() + 3, b.y() + 2, Next::Check, ink);
         return;
@@ -500,15 +516,15 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
         }
         break;
     case CE_MenuBarEmptyArea:
-        p->fillRect(r, face(o));
+        fill(p, r, face(o));
         p->fillRect(r.left(), r.bottom(), r.width(), 1, Dark);
         return;
     case CE_MenuBarItem:
         if (auto m = qstyleoption_cast<const QStyleOptionMenuItem *>(o)) {
             const bool hot = on(o, State_Selected) || on(o, State_Sunken);
-            p->fillRect(r, face(o));
+            fill(p, r, face(o));
             p->fillRect(r.left(), r.bottom(), r.width(), 1, Dark);
-            if (hot) raised(p, r, White);
+            if (hot) raised(p, r, Lit);
             drawItemText(p, r, Qt::AlignCenter | Qt::TextShowMnemonic | Qt::TextHideMnemonic, m->palette, enabled, m->text, QPalette::ButtonText);
             return;
         }
@@ -516,13 +532,13 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
     case CE_MenuItem:
         if (auto m = qstyleoption_cast<const QStyleOptionMenuItem *>(o)) {
             if (m->menuItemType == QStyleOptionMenuItem::Separator) {
-                p->fillRect(r, face(o));
+                fill(p, r, face(o));
                 p->fillRect(r.left(), r.center().y(), r.width(), 1, Dark);
                 p->fillRect(r.left(), r.center().y() + 1, r.width(), 1, White);
                 return;
             }
             const bool hot = on(o, State_Selected) && enabled;
-            p->fillRect(r, hot ? White : face(o));
+            fill(p, r, hot ? Lit : face(o));
             // Every entry is its own raised cell, with a black line under it.
             edge(p, r.adjusted(0, 0, 0, -1), White, Dark);
             p->fillRect(r.left(), r.bottom(), r.width(), 1, Black);
@@ -556,12 +572,12 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
             return;
         }
         break;
-    case CE_MenuEmptyArea: p->fillRect(r, face(o)); return;
+    case CE_MenuEmptyArea: fill(p, r, face(o)); return;
     case CE_HeaderSection:
-        p->fillRect(r, on(o, State_Sunken) ? QColor(0x77, 0x77, 0x77) : Dark);
+        fill(p, r, on(o, State_Sunken) ? QColor(0x77, 0x77, 0x77) : Dark);
         edge(p, r, Light, Black);
         return;
-    case CE_HeaderEmptyArea: p->fillRect(r, Dark); edge(p, r, Light, Black); return;
+    case CE_HeaderEmptyArea: fill(p, r, Dark); edge(p, r, Light, Black); return;
     case CE_HeaderLabel:
         if (auto h = qstyleoption_cast<const QStyleOptionHeader *>(o)) {
             QStyleOptionHeaderV2 c;
@@ -572,7 +588,7 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
             return;
         }
         break;
-    case CE_ProgressBarGroove: sunken(p, r, Light); return;
+    case CE_ProgressBarGroove: sunken(p, r, face(p, Light)); return;
     case CE_ProgressBarContents:
         if (auto b = qstyleoption_cast<const QStyleOptionProgressBar *>(o)) {
             const bool h = on(o, State_Horizontal);
@@ -584,7 +600,7 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
             QRect f1 = r;
             if (h) { f1.setWidth(int(r.width() * f)); if ((o->direction == Qt::RightToLeft) != b->invertedAppearance) f1.moveRight(r.right()); }
             else   { f1.setHeight(int(r.height() * f)); if (!b->invertedAppearance) f1.moveBottom(r.bottom()); }
-            p->fillRect(f1, Dark);
+            fill(p, f1, Dark);
             return;
         }
         break;
@@ -616,7 +632,7 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
             path.lineTo(q.right(), wide);
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            p->fillPath(path, f);
+            p->fillPath(path, face(p, f));
             p->setPen(White);
             p->drawLine(QPointF(q.left(), wide), QPointF(q.left() + s, narrow));
             p->setPen(north ? White : Black);
@@ -628,12 +644,12 @@ void TenshiStyle::drawControl(ControlElement e, const QStyleOption *o, QPainter 
         }
         break;
     case CE_ToolBar: {
-        p->fillRect(r, o->palette.color(QPalette::Window));
+        fill(p, r, o->palette.color(QPalette::Window));
         if (on(o, State_Horizontal)) p->fillRect(r.left(), r.bottom(), r.width(), 1, Dark);
         return;
     }
     case CE_Splitter:
-        p->fillRect(r, o->palette.color(QPalette::Window));
+        fill(p, r, o->palette.color(QPalette::Window));
         if (qMin(r.width(), r.height()) >= 8) dimple(p, r);   // no room on Dolphin's thin one
         return;
     case CE_SizeGrip: return;      // the window frame has a resize bar
@@ -666,7 +682,7 @@ void TenshiStyle::drawComplexControl(ComplexControl c, const QStyleOptionComplex
     case CC_ScrollBar:
         if (auto sb = qstyleoption_cast<const QStyleOptionSlider *>(o)) {
             const bool h = sb->orientation == Qt::Horizontal;
-            p->fillRect(r, Light);
+            fill(p, r, Light);
             if (h) p->fillRect(r.x(), r.y(), r.width(), 1, Black);
             else p->fillRect(o->direction == Qt::RightToLeft ? r.right() : r.x(), r.y(), 1, r.height(), Black);
             // As on NeXT, a scroller with nothing to scroll shows an empty trough.
@@ -718,7 +734,7 @@ void TenshiStyle::drawComplexControl(ComplexControl c, const QStyleOptionComplex
         if (auto sl = qstyleoption_cast<const QStyleOptionSlider *>(o)) {
             const bool h = sl->orientation == Qt::Horizontal;
             const QRect g = proxy()->subControlRect(c, o, SC_SliderGroove, w), k = proxy()->subControlRect(c, o, SC_SliderHandle, w);
-            p->fillRect(g, QColor(0x80, 0x80, 0x80));
+            fill(p, g, QColor(0x80, 0x80, 0x80));
             edge(p, g, Black, White);
             raised(p, k, face(o));
             if (h) { p->fillRect(k.center().x(), k.y() + 2, 1, k.height() - 4, Dark); p->fillRect(k.center().x() + 1, k.y() + 2, 1, k.height() - 4, White); }

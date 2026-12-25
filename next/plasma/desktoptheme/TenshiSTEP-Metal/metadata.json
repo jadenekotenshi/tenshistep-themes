@@ -1,0 +1,4 @@
+{
+  "KPlugin": {"Id": "TenshiSTEP-Metal", "Name": "TenshiSTEP Metal", "Description": "OPENSTEP 4.2 panels and popups in brushed steel", "License": "MIT", "Version": "0.2.0"},
+  "X-Plasma-API": "5.0"
+}

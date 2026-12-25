@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=TenshiSTEP Metal
+Comment=OPENSTEP 4.2 look for GTK 3 and GTK 4
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=TenshiSTEP-Metal
+IconTheme=TenshiSTEP
+CursorTheme=TenshiSTEP-Pointers

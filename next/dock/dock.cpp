@@ -1,7 +1,8 @@
 // tenshistep-dock: a column of 64 px tiles that holds Window Maker dockapps.
 //
-//   tenshistep-dock place X Y W H TOP WIDTH   be the dock, or move the one that is running: the screen's
-//                                             rectangle, then the dock's top edge on it and its width
+//   tenshistep-dock place X Y W H TOP WIDTH [METAL]  be the dock, or move the one that is running: the
+//                                             screen's rectangle, then the dock's top edge on it and
+//                                             its width, and 1 for brushed steel
 //   tenshistep-dock add                       ask for a dockapp to run
 //
 // Dockapps are X11 programs, so this is one too, on Wayland through XWayland. A dockapp says it is one by
@@ -17,6 +18,7 @@
 #include <sys/signalfd.h>
 #include <unistd.h>
 #include <xcb/xcb.h>
+#include "steel.h"
 
 template<typename T> using Reply = std::unique_ptr<T, decltype(&free)>;
 #define ASK(call, ...) Reply<call##_reply_t>(call##_reply(X, call(X, __VA_ARGS__), nullptr), &free)
@@ -118,8 +120,9 @@ public:
     }
 
 public Q_SLOTS:
-    Q_SCRIPTABLE void place(int sx, int sy, int sw, int sh, int top, int width)
+    Q_SCRIPTABLE void place(int sx, int sy, int sw, int sh, int top, int width, int steel)
     {
+        if (metal != bool(steel)) { metal = steel; update(); }
         wanted = QRect(sx, sy, sw, sh); wantedTop = top; wantedWidth = width;
         arrange();
     }
@@ -148,7 +151,7 @@ protected:
     {
         QPainter p(this);
         const QRect all = rect();
-        p.fillRect(all, QColor(0xaa, 0xaa, 0xaa));
+        p.fillRect(all, metal ? steel(QColor(0xb0, 0xb3, 0xb8)) : QBrush(QColor(0xaa, 0xaa, 0xaa)));
         auto edge = [&](int l, int t, int w, int h, QRgb c) { p.fillRect(l, t, w, h, QColor(c)); };
         const int w = width(), h = height();
         edge(0, 0, w, 1, 0xffffff); edge(0, 0, 1, h, 0xffffff);
@@ -162,7 +165,8 @@ protected:
             p.fillRect(r, Qt::white);
             QLinearGradient g(r.topLeft() + QPoint(2, 2), r.topLeft() + QPoint(s - 2, s - 2));
             g.setColorAt(0, QColor(0xaa, 0xaa, 0xb7)); g.setColorAt(1, QColor(0x55, 0x55, 0x65));
-            p.fillRect(r.adjusted(2, 2, -2, -2), g);
+            if (metal) p.drawImage(r.adjusted(2, 2, -2, -2), QImage(QStringLiteral(":/tenshistep/tile.png")));
+            else p.fillRect(r.adjusted(2, 2, -2, -2), g);
             edge(r.x() + 2, r.y() + s - 2, s - 3, 1, 0x26262a); edge(r.x() + s - 2, r.y() + 2, 1, s - 3, 0x26262a);
             edge(r.x() + 1, r.y() + s - 1, s - 1, 1, 0x000000); edge(r.x() + s - 1, r.y(), 1, s, 0x000000);
         }
@@ -180,6 +184,8 @@ protected:
     }
 
 private:
+    bool metal = false;
+    QPoint home;                     // where the dock belongs
     QList<Entry> entries;            // in the order of the tiles; those without a window have none
     QHash<xcb_window_t, int> tries;         // waiting for KWin to let go
     QHash<xcb_window_t, qint64> waits;      // since when, for KWin to take hold
@@ -384,6 +390,17 @@ private:
         return -1;
     }
     void watchScreen(QScreen *s) { connect(s, &QScreen::geometryChanged, this, [this] { arrange(); }); arrange(); }
+    // KWin sometimes puts the dock in the corner when it appears while the theme changes, and Qt does not
+    // hear of it. So ask X11 where it is, and send it back.
+    void settle()
+    {
+        if (!isVisible()) return;
+        auto at = ASK(xcb_translate_coordinates, winId(), root, 0, 0);
+        if (!at || QPoint(at->dst_x, at->dst_y) == home) return;
+        const uint32_t to[] = {uint32_t(home.x()), uint32_t(home.y())};
+        xcb_configure_window(X, winId(), XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, to);
+        xcb_flush(X);
+    }
     void arrange()
     {
         // Our own pixels are X11's; the desktop's may be larger. Find the screen that has the same shape and place.
@@ -399,7 +416,7 @@ private:
         across = qMax(1, (n + down - 1) / down);
         const QSize size(across * side() + 2 * rim(), qMin(qMax(n, 1), down) * side() + 2 * rim());
         const QRect place(QPoint(screen.x() + screen.width() - size.width(), screen.y() + top), size);
-        setFixedSize(size); move(place.topLeft());
+        setFixedSize(size); home = place.topLeft(); move(home);
         int t = 0;
         for (const Entry &e : entries) {
             if (!e.shown) continue;
@@ -414,6 +431,7 @@ private:
         xcb_change_property(X, XCB_PROP_MODE_REPLACE, winId(), atom("_NET_WM_STRUT_PARTIAL"), XCB_ATOM_CARDINAL, 32, 12, strut);
         xcb_flush(X);
         if (n > 0 && !isVisible()) { show(); offTaskbar(this); } else if (n == 0) hide();
+        for (int ms : {400, 1200, 3000}) QTimer::singleShot(ms, this, &Dock::settle);
         update();
     }
     // On Wayland X11 programs do not hear of clicks on other windows, so an open menu would stay. Hold the
@@ -469,8 +487,8 @@ int main(int argc, char **argv)
 {
     const QStringList args(argv + 1, argv + argc);
     const char *service = "org.tenshistep.Dock";
-    if (!args.isEmpty() && !(args[0] == "add" && args.size() == 1) && !(args[0] == "place" && args.size() == 7)) {
-        fprintf(stderr, "usage: tenshistep-dock [add | place X Y W H TOP WIDTH]\n");
+    if (!args.isEmpty() && !(args[0] == "add" && args.size() == 1) && !(args[0] == "place" && (args.size() == 7 || args.size() == 8))) {
+        fprintf(stderr, "usage: tenshistep-dock [add | place X Y W H TOP WIDTH [METAL]]\n");
         return 2;
     }
     sigset_t stop; sigemptyset(&stop); sigaddset(&stop, SIGTERM); sigaddset(&stop, SIGINT); sigaddset(&stop, SIGHUP);
@@ -483,6 +501,7 @@ int main(int argc, char **argv)
     QDBusConnection bus = QDBusConnection::sessionBus();
     QList<QVariant> numbers;
     for (const QString &a : args.mid(1)) numbers << a.toInt();
+    if (args.size() == 7) numbers << 0;
     if (!bus.registerService(service)) {
         if (args.isEmpty()) return 0;
         QDBusMessage m = QDBusMessage::createMethodCall(service, "/Dock", service, args[0]);
@@ -496,7 +515,7 @@ int main(int argc, char **argv)
     root = it.data->root;
     Dock dock;
     bus.registerObject("/Dock", &dock, QDBusConnection::ExportScriptableSlots);
-    if (args.value(0) == "place") dock.place(numbers[0].toInt(), numbers[1].toInt(), numbers[2].toInt(), numbers[3].toInt(), numbers[4].toInt(), numbers[5].toInt());
+    if (args.value(0) == "place") dock.place(numbers[0].toInt(), numbers[1].toInt(), numbers[2].toInt(), numbers[3].toInt(), numbers[4].toInt(), numbers[5].toInt(), numbers[6].toInt());
     if (args.value(0) == "add") dock.add();
     QSocketNotifier ends(signalfd(-1, &stop, SFD_CLOEXEC), QSocketNotifier::Read);
     QObject::connect(&ends, &QSocketNotifier::activated, &dock, &Dock::leave);
