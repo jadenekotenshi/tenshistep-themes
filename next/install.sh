@@ -5,6 +5,7 @@
 #   ./install.sh --apply    switch this session to TenshiSTEP (replaces your panels, after a backup)
 #   ./install.sh --grub     install the GRUB theme only (system-wide); --grub-remove takes it away again
 #   ./install.sh --flatpak  let Flatpak programs read the GTK theme; --apply does this too
+#   ./install.sh --dock     add a dock at the right: monitor tiles, and Window Maker dockapps; --dock-remove
 #   ./install.sh --remove   take the per-user files away again
 # Plugins and login/boot themes need root; sudo is used for those steps only.
 set -eu
@@ -98,20 +99,56 @@ boot_options() {
         echo "Add that to the kernel options in your boot loader's settings and restart."
     fi
 }
+# The dock is a panel of its own with one widget in it; the widget starts tenshistep-dock for the dockapps.
+layout="$cfg/plasma-org.kde.plasma.desktop-appletsrc"
+has_dock() { grep -q '^plugin=org.tenshistep.monitor$' "$layout" 2>/dev/null; }
+in_plasma() { dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" >/dev/null; }
+dock() {   # on | off
+    if [ "$1" = on ]; then in_plasma '
+        if (!panels().some(p => p.widgets("org.tenshistep.monitor").length > 0)) {
+            var dock = new Panel;
+            dock.location = "right"; dock.alignment = "left"; dock.lengthMode = "fit";   // at the right, from the top down
+            dock.floating = false; dock.hiding = "none"; dock.height = 72;
+            dock.addWidget("org.tenshistep.monitor");
+            var front = panels().filter(p => p.widgets("org.tenshistep.frontpanel").length > 0)[0];
+            if (front) dock.screen = front.screen;       // or it goes to whichever screen is active
+        }'
+    else in_plasma '
+        panels().forEach(p => {
+            var ours = p.widgets("org.tenshistep.monitor");
+            if (ours.length > 0 && p.widgets().length === ours.length) p.remove(); else ours.forEach(w => w.remove());
+        })'
+    fi
+}
 put() { mkdir -p "$2"; rm -rf "${2:?}/$(basename "$1")"; cp -R "$1" "$2/"; }
 
 if [ "${1:-}" = "--remove" ]; then
     if [ "$(kreadconfig6 --file gtk-3.0/settings.ini --group Settings --key gtk-theme-name)" = TenshiSTEP ]; then gtk_theme Breeze; fi
     adwaita off
     flatpak_theme off
+    if has_dock; then dock off 2>/dev/null || true; fi
     for u in $lockers; do rm -f "$cfg/systemd/user/$u.service.d/tenshistep-lock.conf"; rmdir "$cfg/systemd/user/$u.service.d" 2>/dev/null || true; done
     systemctl --user daemon-reload 2>/dev/null || true
     [ ! -L "$HOME/.icons/TenshiSTEP-Pointers" ] || rm -f "$HOME/.icons/TenshiSTEP-Pointers"
     rm -rf "$data/themes/TenshiSTEP" "$data/icons/TenshiSTEP-Pointers" "$data/plasma/shells/org.tenshistep.lockscreen"
     rm -rf "$data/icons/TenshiSTEP" "$data/plasma/desktoptheme/TenshiSTEP" "$data/wallpapers/TenshiSTEP" \
-        "$data/plasma/plasmoids/org.tenshistep.frontpanel" "$data/plasma/plasmoids/org.tenshistep.taskbar" "$data/plasma/look-and-feel/org.tenshistep.desktop" \
+        "$data/plasma/plasmoids/org.tenshistep.frontpanel" "$data/plasma/plasmoids/org.tenshistep.taskbar" "$data/plasma/plasmoids/org.tenshistep.monitor" "$cfg/tenshistep-dock" "$data/plasma/look-and-feel/org.tenshistep.desktop" \
         "$data/color-schemes/TenshiSTEP.colors" "$data/konsole/TenshiSTEP.colorscheme" "$data/konsole/TenshiSTEP.profile"
     echo "Removed the per-user files. Choose another Global Theme in System Settings."
+    exit 0
+fi
+
+if [ "${1:-}" = "--dock" ]; then
+    if [ ! -d "$data/plasma/plasmoids/org.tenshistep.monitor" ]; then echo "Run ./install.sh first; nothing was changed."; exit 1; fi
+    if ! dock on; then echo "Plasma did not answer; run this from inside a Plasma session."; exit 1; fi
+    echo "Added the dock. Right-click a monitor tile to choose tiles or add a dockapp."
+    if [ "${XDG_SESSION_TYPE:-}" = x11 ]; then echo "If the taskbar covers its top, log out and in once; Plasma then makes room."; fi
+    if ! command -v tenshistep-dock >/dev/null; then echo "The part that holds dockapps was not built, so there are only monitors; it needs libxcb1-dev."; fi
+    exit 0
+fi
+if [ "${1:-}" = "--dock-remove" ]; then
+    if ! dock off; then echo "Plasma did not answer; run this from inside a Plasma session."; exit 1; fi
+    echo "Removed the dock. Its dockapps are still listed in $cfg/tenshistep-dock, in case you add it again."
     exit 0
 fi
 
@@ -125,7 +162,7 @@ fi
 if [ "${1:-}" = "--apply" ]; then
     # Plasma treats fonts and title bar buttons as optional parts of a global
     # theme and skips them, so set them here.
-    layout="$cfg/plasma-org.kde.plasma.desktop-appletsrc"
+    if has_dock; then docked=y; else docked=; fi
     if [ -f "$layout" ]; then
         cp "$layout" "$layout.before-tenshistep.$(date +%Y%m%d%H%M%S)"
         echo "Your panel layout was saved next to $layout"
@@ -150,6 +187,7 @@ if [ "${1:-}" = "--apply" ]; then
     done
     systemctl --user daemon-reload 2>/dev/null || true
     plasma-apply-lookandfeel -a org.tenshistep.desktop --resetLayout
+    if [ -n "$docked" ]; then sleep 2; dock on || echo "The dock could not be put back; run ./install.sh --dock."; fi
     dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig 2>/dev/null || true
     echo "Applied. Log out and in once so every running program picks up the fonts, widgets, pointers and lock screen."
     exit 0
@@ -216,6 +254,7 @@ put lockscreen/org.tenshistep.lockscreen "$data/plasma/shells"
 put plasma/desktoptheme/TenshiSTEP "$data/plasma/desktoptheme"
 put plasma/plasmoids/org.tenshistep.frontpanel "$data/plasma/plasmoids"
 put plasma/plasmoids/org.tenshistep.taskbar "$data/plasma/plasmoids"
+put plasma/plasmoids/org.tenshistep.monitor "$data/plasma/plasmoids"
 put plasma/look-and-feel/org.tenshistep.desktop "$data/plasma/look-and-feel"
 # For screens plugged in later: the layout only colours those present when it is applied.
 put plasma/wallpapers/TenshiSTEP "$data/wallpapers"
