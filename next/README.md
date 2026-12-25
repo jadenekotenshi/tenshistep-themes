@@ -31,6 +31,7 @@ Then, as your normal user and from this folder (`next/`):
     ./install.sh --apply    # switch to it; saves your panel layout first, then replaces it
     ./install.sh --login    # also SDDM and Plymouth, system-wide (rebuilds the initramfs)
     ./install.sh --grub     # the GRUB theme alone, system-wide; --grub-remove takes it away again
+    ./install.sh --flatpak  # let Flatpak programs use the GTK theme; --apply does it too if Flatpak is there
     ./install.sh --remove   # remove the per-user files
 
 The boot panel only shows if the kernel is started with `splash`, which Debian leaves out. In a VM it may
@@ -122,6 +123,7 @@ panels appear on every screen. The firmware and rEFInd drew on the first screen 
   accented Latin letters, so a password in another script needs a real keyboard. Both hold a
   copy of `Keyboard.qml`, `Field.qml`, `Glyph.qml`, `PanelButton.qml` and `QtKeyboardOff.qml`; `test/build.sh` stops
   if the copies differ.
+- Flatpak programs built with Qt or KDE keep their own look: a sandbox cannot load the widget style.
 - GTK 4 scrollers have no arrow buttons; GTK 4 dropped them.
 - KDE counts this grey as a dark colour scheme and tells GTK programs to prefer dark.
 
@@ -135,6 +137,9 @@ panels appear on every screen. The firmware and rEFInd drew on the first screen 
 - GTK: the theme name and permanent scrollers in `gtk-3.0/settings.ini` and
   `gtk-4.0/settings.ini`, and one marked line in `gtk-4.0/gtk.css`, because libadwaita programs
   read nothing else. The rest of that file is kept.
+- Flatpak, if installed: a user-wide override that lets every program read this theme and
+  `~/.config/gtk-4.0` (read-only) and keeps scrollers in view, plus a link in `~/.themes`.
+  `flatpak override --user --show` lists it. Programs that are open need a restart.
 
-Choosing another global theme does not undo these two; `./install.sh --remove` does.
+Choosing another global theme does not undo these; `./install.sh --remove` does.
 - Icons cover the common programs; anything else falls back to Breeze.

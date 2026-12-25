@@ -60,7 +60,7 @@ button.flat:active:not(#z), button.flat:checked:not(#z), toolbar button:checked:
 /* pop-ups: 20 px high with the raised nub */
 combobox > box > button.combo:not(#z), combobox button.combo:not(#z), dropdown > button:not(#z) { min-height: 16px; padding: 1px 6px; }
 combobox arrow:not(#z), dropdown > button arrow:not(#z) { -gtk-icon-source: -gtk-scaled(url("../assets/Nub.png"), url("../assets/Nub@2.png")); min-width: 16px; min-height: 16px; -gtk-icon-size: 16px;  }
-menubutton arrow:not(#z) { -gtk-icon-source: -gtk-scaled(url("../assets/Nub.png"), url("../assets/Nub@2.png")); min-width: 16px; min-height: 16px; -gtk-icon-size: 16px; }
+menubutton arrow:not(#z) { -gtk-icon-source: -gtk-scaled(url("../assets/Nub.png"), url("../assets/Nub@2.png")); min-width: 16px; min-height: 16px; -gtk-icon-size: 16px; background-image: -gtk-scaled(url("../assets/Nub.png"), url("../assets/Nub@2.png")); background-repeat: no-repeat; background-position: center; background-size: 16px 16px; -gtk-icon-source: none; -gtk-icon-transform: none; transform: none; }
 
 /* check boxes and radio buttons */
 checkbutton check:not(#z), treeview.view check:not(#z), treeview.view.check:not(#z), menu menuitem check:not(#z), menuitem check:not(#z), popover modelbutton check:not(#z), check:not(#z) { min-width: 13px; min-height: 13px; padding: 0; -gtk-icon-size: 13px; border: 1px solid; border-color: #fff #000 #000 #fff; box-shadow: inset -1px -1px #555; border-radius: 0; background-color: #aaa; background-image: none; color: #000; text-shadow: none; -gtk-icon-shadow: none; outline-offset: -4px; }

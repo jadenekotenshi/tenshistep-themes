@@ -4,6 +4,7 @@
 #   ./install.sh --login    also install the SDDM and Plymouth themes (system-wide)
 #   ./install.sh --apply    switch this session to TenshiSTEP (replaces your panels, after a backup)
 #   ./install.sh --grub     install the GRUB theme only (system-wide); --grub-remove takes it away again
+#   ./install.sh --flatpak  let Flatpak programs read the GTK theme; --apply does this too
 #   ./install.sh --remove   take the per-user files away again
 # Plugins and login/boot themes need root; sudo is used for those steps only.
 set -eu
@@ -31,6 +32,42 @@ adwaita() {   # on | off
     rest="$(grep -v 'themes/TenshiSTEP/gtk-4.0/adwaita.css' "$f" || true)"
     if [ "$1" = on ]; then printf '%s\n%s\n' "$adwaita_line" "$rest" > "$f"
     elif [ -n "$rest" ]; then printf '%s\n' "$rest" > "$f"; else rm -f "$f"; fi
+}
+# Flatpak programs see only what they are given. Let them read the theme and the GTK 4 settings, and
+# nothing else: gtk-3.0 also holds the user's folder bookmarks. The desktop tells them the theme's name
+# itself, but not that scrollers stay in view, hence the variable. GTK looks in ~/.themes, since a
+# sandbox has a ~/.local/share of its own. What was added is noted down, to take back only that.
+flatpak_theme() {   # on | off
+    noted="$data/tenshistep-flatpak"; global="${FLATPAK_USER_DIR:-$data/flatpak}/overrides/global"
+    if [ "$1" = on ]; then
+        command -v flatpak >/dev/null || return 0
+        mkdir -p "$HOME/.themes"
+        [ -e "$HOME/.themes/TenshiSTEP" ] && [ ! -L "$HOME/.themes/TenshiSTEP" ] || ln -sfn "$data/themes/TenshiSTEP" "$HOME/.themes/TenshiSTEP"
+        for p in xdg-data/themes/TenshiSTEP:ro "~/.themes/TenshiSTEP:ro" xdg-config/gtk-4.0:ro; do
+            if grep '^filesystems=' "$global" 2>/dev/null | tr '=' ';' | grep -qF ";$p;"; then continue; fi
+            flatpak override --user --filesystem="$p"
+            echo "$p" >> "$noted"
+        done
+        if ! grep -q '^GTK_OVERLAY_SCROLLING=' "$global" 2>/dev/null; then
+            flatpak override --user --env=GTK_OVERLAY_SCROLLING=0
+            echo GTK_OVERLAY_SCROLLING=0 >> "$noted"
+        fi
+        echo "Flatpak programs can now read the GTK theme; restart any that are open."
+    else
+        [ ! -L "$HOME/.themes/TenshiSTEP" ] || rm -f "$HOME/.themes/TenshiSTEP"
+        rmdir "$HOME/.themes" 2>/dev/null || true
+        [ -f "$noted" ] || return 0
+        if [ -f "$global" ]; then
+            awk 'NR == FNR { ours[$0]; next }
+                $0 in ours { next }
+                /^filesystems=/ { n = split(substr($0, 13), a, ";"); s = ""
+                    for (i = 1; i <= n; i++) if (a[i] != "" && !(a[i] in ours)) s = s a[i] ";"
+                    if (s != "") print "filesystems=" s; next }
+                { print }' "$noted" "$global" > "$global.new" && mv "$global.new" "$global"
+            if ! grep -q = "$global"; then rm -f "$global"; fi
+        fi
+        rm -f "$noted"
+    fi
 }
 # Plymouth stays hidden unless the kernel is started with "splash", which Debian leaves out, and
 # also when there is a serial console, as in many VMs. Say how to add what is missing; change nothing.
@@ -66,6 +103,7 @@ put() { mkdir -p "$2"; rm -rf "${2:?}/$(basename "$1")"; cp -R "$1" "$2/"; }
 if [ "${1:-}" = "--remove" ]; then
     if [ "$(kreadconfig6 --file gtk-3.0/settings.ini --group Settings --key gtk-theme-name)" = TenshiSTEP ]; then gtk_theme Breeze; fi
     adwaita off
+    flatpak_theme off
     for u in $lockers; do rm -f "$cfg/systemd/user/$u.service.d/tenshistep-lock.conf"; rmdir "$cfg/systemd/user/$u.service.d" 2>/dev/null || true; done
     systemctl --user daemon-reload 2>/dev/null || true
     [ ! -L "$HOME/.icons/TenshiSTEP-Pointers" ] || rm -f "$HOME/.icons/TenshiSTEP-Pointers"
@@ -74,6 +112,13 @@ if [ "${1:-}" = "--remove" ]; then
         "$data/plasma/plasmoids/org.tenshistep.frontpanel" "$data/plasma/plasmoids/org.tenshistep.taskbar" "$data/plasma/look-and-feel/org.tenshistep.desktop" \
         "$data/color-schemes/TenshiSTEP.colors" "$data/konsole/TenshiSTEP.colorscheme" "$data/konsole/TenshiSTEP.profile"
     echo "Removed the per-user files. Choose another Global Theme in System Settings."
+    exit 0
+fi
+
+if [ "${1:-}" = "--flatpak" ]; then
+    if ! command -v flatpak >/dev/null; then echo "Flatpak is not installed; nothing was changed."; exit 1; fi
+    if [ ! -d "$data/themes/TenshiSTEP" ]; then echo "Run ./install.sh first; nothing was changed."; exit 1; fi
+    flatpak_theme on
     exit 0
 fi
 
@@ -96,6 +141,7 @@ if [ "${1:-}" = "--apply" ]; then
     deco ButtonsOnRight X
     gtk_theme TenshiSTEP
     adwaita on
+    flatpak_theme on
     # Plasma picks the lock screen by shell package, and the desktop reads the same setting.
     # So set it only for the programs that lock the screen; the desktop's shell stays as it is.
     for u in $lockers; do
