@@ -78,6 +78,92 @@ def panel(rules=True, mark=True, cube_at=(198, 176, 66)):
     if cube_at: b += cube(*cube_at)
     return b
 
+# ---- GRUB: the boot panel made taller, so its top does not move when the boot panel follows -------
+GH, LIST = 362, (16, 102, 430, 124)          # height; the list's well: x, y, w, h
+def grub_panel():
+    x, y, w, h = LIST; foot = y + h + 13
+    b = panel(rules=False, cube_at=None).replace(f'height="{H}"', f'height="{GH}"').replace(f'{H-4}', f'{GH-4}').replace(f',{H}', f',{GH}').replace(f'V{H-1}', f'V{GH-1}')
+    b += rule(88) + rule(foot)
+    # A sunken well, as round 4.2's lists: dark above and left, light below and right.
+    b += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#fff"/><path d="M{x} {y} h{w} l-1 1 h-{w-2} v{h-2} l-1 1 z" fill="#555"/>'
+    b += f'<rect x="{x+1}" y="{y+1}" width="{w-2}" height="{h-2}" fill="#000"/><rect x="{x+2}" y="{y+2}" width="{w-3}" height="{h-3}" fill="#aaa"/>'
+    return b + cube(198, GH - 72, 60)
+def grub_theme(k):
+    """theme.txt and its pictures. GRUB cannot scale them, so there is one set per size."""
+    d = os.path.join(ROOT, 'grub', 'TenshiSTEP' + ('-2x' if k == 2 else '')); os.makedirs(d, exist_ok=True)
+    def pic(name, w, h, body): 
+        p = os.path.join(d, 't.svg'); open(p, 'w').write(svg(w, h, body, DEFS))
+        subprocess.check_call(['rsvg-convert', p, '-w', str(w * k), '-h', str(h * k), '-o', os.path.join(d, name)]); os.remove(p)
+    flat = lambda c: f'<rect width="8" height="8" fill="{c}"/>'
+    pic('panel.png', W, GH, grub_panel())
+    # The side pieces indent the text and still belong to the white selection.
+    for n, bw in (('c', 8), ('w', 5), ('e', 5)): pic(f'select_{n}.png', bw, 8, flat('#fff'))
+    # GRUB draws no bar lower than 28 px, or than its font and edges together,
+    # so a tiny font and clear edges make this one look 10 high.
+    edge = 9 if k == 1 else 5
+    pic('bar_c.png', 8, 8, flat('#555'))
+    for n in 'ns': pic(f'bar_{n}.png', 8, edge, '')
+    pic('fill_c.png', 8, 8, flat('#fff'))
+    pic('knob_c.png', 8, 8, flat('#aaa')); pic('slot_c.png', 8, 8, flat('#555'))
+    # Raised edges for the scroller's knob.
+    for n, bw, bh, c in (('n', 8, 1, '#fff'), ('w', 1, 8, '#fff'), ('s', 8, 1, '#000'), ('e', 1, 8, '#000'), ('nw', 1, 1, '#fff'), ('ne', 1, 1, '#000'), ('sw', 1, 1, '#000'), ('se', 1, 1, '#000')):
+        pic(f'knob_{n}.png', bw, bh, f'<rect width="{bw}" height="{bh}" fill="{c}"/>')
+    pic('backdrop.png', 8, 8, flat(BACK))      # behind GRUB's text screens
+    x, y, w, h = LIST; q = lambda n: n * k
+    at = lambda dx, dy, bw, bh: f'left = 50%{q(dx) - q(W) // 2:+d}\n    top = 50%{q(dy) - q(H) // 2:+d}\n    width = {q(bw)}\n    height = {q(bh)}'
+    foot = y + h + 13; sans = lambda px: f'"TenshiSTEP Regular {px * k}"'
+    open(os.path.join(d, 'theme.txt'), 'w').write(f'''# TenshiSTEP for GRUB, written by tools/gen_art.py. ./install.sh --grub installs it and makes its fonts.
+# The panel's top edge is where the {H * k} px high boot panel's is, so only the lower part changes when that follows.
+title-text: ""
+desktop-color: "{BACK}"
+terminal-font: "GNU Unifont Regular 16"
+terminal-border: "0"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+
++ boot_menu {{
+    {at(x + 2, y + 2, w - 3, h - 3)}
+    item_font = {sans(12)}
+    item_color = "#000000"
+    selected_item_color = "#000000"
+    selected_item_pixmap_style = "select_*.png"
+    item_height = {q(20)}
+    item_padding = 0
+    item_spacing = 0
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    scrollbar = true
+    scrollbar_slice = "center"
+    scrollbar_width = {q(16)}
+    scrollbar_thumb = "knob_*.png"
+    scrollbar_frame = "slot_*.png"
+}}
++ label {{
+    {at(0, foot + 9, W, 20)}
+    id = "__timeout__"
+    text = "Starting in %d seconds"
+    font = {sans(14)}
+    color = "#000000"
+    align = "center"
+}}
++ progress_bar {{
+    {at(131, foot + 32 - edge, 200, 10 + 2 * edge)}
+    id = "__timeout__"
+    text = ""
+    font = "TenshiSTEP Thin Regular {3 * k}"
+    bar_style = "bar_*.png"
+    highlight_style = "fill_*.png"
+}}
+# GRUB draws the first item on top, so the panel comes last.
++ image {{
+    {at(0, 0, W, GH)}
+    file = "panel.png"
+}}
+''')
+
 # ---- 48 px application icons, light from the upper left -------------------
 def page(x, y, w, h, extra=''):
     return (f'<path d="M{x+2} {y+2} h{w} v{h} h-{w} z" fill="#000" opacity=".35"/>'
@@ -123,6 +209,7 @@ def main():
     login = out('panel-login.svg', svg(W, H, panel(), DEFS))               # login adds its fields live
     for s in (1, 2): png(full, f'panel@{s}x.png', W * s)
     png(cube_svg, 'cube.png', 256)
+    for k in (1, 2): grub_theme(k)
     # Firmware splash: panel centred on the backdrop. BMP is what firmware tools take.
     for w, h in ((1024, 768), (1920, 1080), (2560, 1440), (3840, 2160)):
         k = 2 if h >= 2000 else 1
